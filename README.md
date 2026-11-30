@@ -9,6 +9,12 @@ A dependency-free local Netlify Web Analytics prototype. The site picker checks 
 3. Copy `.env.example` to `.env` and set `NETLIFY_CLIENT_ID` to the application's client ID. The browser's implicit flow only needs this public ID.
 4. Run `npm start`, open [Netlitics](http://localhost:4173/), and choose **Sign in to Netlify**. Run `npm test` for mocked callback and API tests.
 
+## Deploy to Netlify
+
+1. Register a production OAuth app with the exact redirect URI for your deployed site, such as `https://netlitics.netlify.app/`.
+2. Set `NETLIFY_CLIENT_ID` in the Netlify project's build environment to that app's public client ID. The build publishes this value in `config.json`.
+3. Deploy the repo. Netlify runs `npm run build` and publishes `dist` as a static site.
+
 ## Prototype limits
 
 - The site picker caches verified sites in the browser for seven days, or one hour for an empty list. On the first load after expiry, it shows the previous list while checking again. **Reload sites** clears the saved list and checks immediately. Analytics reports are fetched fresh, and signing out clears the site cache.
