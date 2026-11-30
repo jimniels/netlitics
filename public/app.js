@@ -1,0 +1,297 @@
+import { authorizationUrl, readCallback, discoverSites, rankings, siteLabel } from './netlify.js';
+
+const byId = id => document.getElementById(id);
+const signIn = byId('sign-in');
+const signOut = byId('sign-out');
+const reload = byId('reload');
+const status = byId('status');
+const picker = byId('picker');
+const siteStatus = byId('site-status');
+const select = byId('sites');
+const timeframe = byId('timeframe');
+const report = byId('report');
+const authKey = 'netlitics.auth';
+const stateKey = 'netlitics.pending';
+const siteCacheKey = 'netlitics.sites';
+const updateOption = 'action:update-sites';
+const hour = 3_600_000;
+const redirectUri = location.origin + '/';
+let auth;
+let sites = new Map();
+let request;
+let siteRequest;
+let selectedSite = '';
+let starting = true;
+
+function updateActivity() {
+  const loading = starting || Boolean(request && !request.signal.aborted) ||
+    Boolean(siteRequest && !siteRequest.signal.aborted);
+  reload.setAttribute('aria-label', loading ? 'Loading' : 'Reload page');
+  reload.setAttribute('aria-disabled', String(loading));
+  reload.tabIndex = loading ? -1 : 0;
+}
+
+reload.addEventListener('click', event => {
+  if (reload.getAttribute('aria-disabled') === 'true') event.preventDefault();
+});
+
+function stored(storage, key) {
+  try {
+    return JSON.parse(storage.getItem(key));
+  } catch {
+    return null;
+  }
+}
+
+function reset(message = '') {
+  request?.abort();
+  siteRequest?.abort();
+  updateActivity();
+  localStorage.removeItem(authKey);
+  localStorage.removeItem(siteCacheKey);
+  sessionStorage.removeItem(stateKey);
+  auth = null;
+  siteStatus.textContent = '';
+  picker.hidden = report.hidden = signOut.hidden = true;
+  signIn.hidden = false;
+  status.textContent = message;
+}
+
+function signedIn() {
+  if (auth?.token && (auth.expiresAt === null || auth.expiresAt > Date.now())) return true;
+  reset();
+  return false;
+}
+
+function handleError(error, signal) {
+  if (signal.aborted) return;
+  if (error.status === 401) {
+    reset('Netlify rejected this session. Sign in again.');
+    return;
+  }
+  status.textContent = error.message;
+}
+
+function webUrl(value) {
+  try {
+    const url = new URL(value);
+    if (['https:', 'http:'].includes(url.protocol) && !url.username && !url.password) return url;
+  } catch {
+    return null;
+  }
+}
+
+function icon(className) {
+  const element = document.createElement('span');
+  element.className = className;
+  element.setAttribute('aria-hidden', 'true');
+  return element;
+}
+
+function renderRows(id, rows, site, referrals = false) {
+  const list = byId(id);
+  const website = webUrl(site.custom_domain && 'https://' + site.custom_domain)
+    || webUrl(site.ssl_url) || webUrl(site.url);
+  list.replaceChildren();
+  if (!rows.length) {
+    list.append(Object.assign(document.createElement('li'), { className: 'empty', textContent: 'No results' }));
+  }
+  for (const { resource, count } of rows) {
+    const url = referrals
+      ? webUrl(/^https?:\/\//i.test(resource) ? resource : 'https://' + resource)
+      : website && webUrl(website.origin + '/' + resource.replace(/^\/+/, ''));
+    const canLink = url && (referrals || url.origin === website.origin);
+    const label = referrals && canLink ? url.hostname : resource;
+    const row = document.createElement('li');
+    const primary = document.createElement(canLink ? 'a' : 'div');
+    primary.className = 'row-main';
+    if (canLink) {
+      primary.href = referrals ? url.origin : url.href;
+      primary.target = '_blank';
+      primary.rel = 'noopener noreferrer';
+    }
+    primary.append(
+      Object.assign(document.createElement('span'), { className: 'row-label', textContent: label, title: label }),
+      Object.assign(document.createElement('span'), { className: 'row-count', textContent: count.toLocaleString() }),
+    );
+    if (canLink) primary.append(icon('chevron'));
+    if (referrals && canLink && website) {
+      const searchUrl = new URL('https://www.google.com/search');
+      searchUrl.search = new URLSearchParams({ q: website.hostname, as_sitesearch: url.hostname });
+      const search = document.createElement('a');
+      search.className = 'search-action';
+      search.href = searchUrl.href;
+      search.target = '_blank';
+      search.rel = 'noopener noreferrer';
+      search.setAttribute('aria-label', 'Search ' + url.hostname + ' for mentions of ' + website.hostname);
+      search.append(icon('search-icon'));
+      row.append(search);
+    }
+    row.append(primary);
+    list.append(row);
+  }
+}
+
+async function loadReport() {
+  request?.abort();
+  updateActivity();
+  report.hidden = true;
+  if (!signedIn()) return;
+  status.textContent = '';
+  const site = sites.get(select.value);
+  if (!site) return;
+  request = new AbortController();
+  const { signal } = request;
+  updateActivity();
+  try {
+    const { from, to, pages, sources } = await rankings(
+      site.id, auth.token, signal, fetch, Date.now(), Number(timeframe.value),
+    );
+    if (signal.aborted) return;
+    const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    byId('window').textContent = date.formatRange(new Date(from), new Date(to));
+    renderRows('pages', pages, site);
+    renderRows('sources', sources, site, true);
+    report.hidden = false;
+    status.textContent = '';
+  } catch (error) {
+    if (!signal.aborted && [401, 402, 403, 404].includes(error.status)) {
+      status.textContent = 'Analytics unavailable for this site. Check whether Web Analytics is enabled and your account has access.';
+      return;
+    }
+    handleError(error, signal);
+  } finally {
+    if (request?.signal === signal) request = undefined;
+    updateActivity();
+  }
+}
+
+function showSites(entries) {
+  const previous = selectedSite;
+  sites = new Map(entries.map(site => [site.id, site]));
+  selectedSite = sites.has(previous) ? previous : entries[0]?.id ?? '';
+  const options = entries.map(site => new Option(siteLabel(site), site.id));
+  if (!options.length) options.push(new Option('No sites found', ''));
+  const siteGroup = document.createElement('optgroup');
+  siteGroup.label = 'Sites';
+  siteGroup.append(...options);
+  const reloadGroup = document.createElement('optgroup');
+  reloadGroup.label = 'Missing site?';
+  reloadGroup.append(new Option('Reload sites', updateOption));
+  select.replaceChildren(siteGroup, reloadGroup);
+  select.value = selectedSite;
+  picker.hidden = false;
+  if (!selectedSite) {
+    request?.abort();
+    updateActivity();
+    report.hidden = true;
+    status.textContent = '';
+  } else if (previous !== selectedSite) {
+    void loadReport();
+  }
+}
+
+async function refreshSites({ manual = false, background = false } = {}) {
+  if (!signedIn()) return;
+  if (manual) localStorage.removeItem(siteCacheKey);
+  siteRequest?.abort();
+  siteRequest = new AbortController();
+  const { signal } = siteRequest;
+  updateActivity();
+  const token = auth.token;
+  select.lastElementChild.firstElementChild.disabled = true;
+  siteStatus.textContent = '';
+  try {
+    const entries = await discoverSites(token, fetch, signal);
+    if (signal.aborted || stored(localStorage, authKey)?.token !== token) return;
+    const cachedSites = entries.map(({ id, name, custom_domain, ssl_url, url }) =>
+      ({ id, name, custom_domain, ssl_url, url }));
+    localStorage.setItem(siteCacheKey, JSON.stringify({
+      entries: cachedSites, checkedAt: Date.now(), sessionId: auth.sessionId,
+    }));
+    showSites(cachedSites);
+  } catch (error) {
+    if (signal.aborted || stored(localStorage, authKey)?.token !== token) return;
+    if (error.status === 401) reset('Netlify rejected this session. Sign in again.');
+    else if (!background) siteStatus.textContent = error.message;
+  } finally {
+    if (!signal.aborted) select.lastElementChild.firstElementChild.disabled = false;
+    if (siteRequest?.signal === signal) siteRequest = undefined;
+    updateActivity();
+  }
+}
+
+async function loadSites() {
+  signIn.hidden = true;
+  signOut.hidden = false;
+  const cache = stored(localStorage, siteCacheKey);
+  const hasCache = cache?.sessionId === auth.sessionId &&
+    Array.isArray(cache?.entries) && Number.isFinite(cache.checkedAt);
+  showSites(hasCache ? cache.entries : []);
+  if (!hasCache) picker.hidden = true;
+  if (hasCache && Date.now() - cache.checkedAt < (cache.entries.length ? 7 * 24 * hour : hour)) return;
+  await refreshSites({ background: hasCache });
+}
+
+async function start() {
+  const fragment = new URLSearchParams(location.hash.slice(1));
+  const query = new URLSearchParams(location.search);
+  const callback = location.hash ? fragment : query;
+  let callbackError;
+  if (['access_token', 'error', 'state'].some(key => callback.has(key))) {
+    history.replaceState(null, '', '/');
+    const pending = stored(sessionStorage, stateKey);
+    sessionStorage.removeItem(stateKey);
+    try {
+      if (callback === query && callback.has('access_token')) throw new Error('Unexpected OAuth token location.');
+      const session = { ...readCallback(callback, pending), sessionId: crypto.randomUUID() };
+      localStorage.removeItem(siteCacheKey);
+      localStorage.setItem(authKey, JSON.stringify(session));
+    } catch (error) {
+      callbackError = error.message;
+    }
+  }
+
+  const response = await fetch('/config.json');
+  if (!response.ok) throw new Error('Unable to load the local configuration.');
+  const { clientId } = await response.json();
+  signIn.disabled = !clientId;
+  signIn.addEventListener('click', () => {
+    const state = crypto.randomUUID();
+    sessionStorage.setItem(stateKey, JSON.stringify({ state, startedAt: Date.now() }));
+    location.assign(authorizationUrl(clientId, redirectUri, state));
+  });
+  signOut.addEventListener('click', () => reset());
+  select.addEventListener('change', () => {
+    if (select.value === updateOption) {
+      select.value = selectedSite;
+      void refreshSites({ manual: true });
+      return;
+    }
+    selectedSite = select.value;
+    void loadReport();
+  });
+  timeframe.addEventListener('change', loadReport);
+
+  auth = stored(localStorage, authKey);
+  window.addEventListener('storage', event => {
+    if (event.key === authKey) location.reload();
+  });
+  if (callbackError) {
+    if (auth) signOut.hidden = false;
+    status.textContent = callbackError;
+  } else if (signedIn()) {
+    if (!auth.sessionId) {
+      auth.sessionId = crypto.randomUUID();
+      localStorage.setItem(authKey, JSON.stringify(auth));
+    }
+    await loadSites();
+  } else if (!clientId) {
+    status.textContent = 'Set NETLIFY_CLIENT_ID in .env and restart Netlitics.';
+  }
+}
+
+start().catch(error => { status.textContent = error.message; }).finally(() => {
+  starting = false;
+  updateActivity();
+});

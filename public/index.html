@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Netlitics</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Netlitics</h1>
+      <div class="header-actions">
+        <button id="sign-in" disabled>Sign in to Netlify</button>
+        <button id="sign-out" hidden>Sign out</button>
+        <div class="activity">
+          <a id="reload" href="." aria-label="Loading" aria-disabled="true" tabindex="-1"><span aria-hidden="true">↻</span></a>
+        </div>
+      </div>
+    </header>
+    <p id="status" role="status"></p>
+    <div id="picker" class="filters" hidden>
+      <label class="filter">
+        <select id="sites" aria-label="Site"></select>
+      </label>
+      <label class="filter">
+        <select id="timeframe" aria-label="Timeframe">
+          <option value="1">24 hrs</option>
+          <option value="7">1 wk</option>
+          <option value="30">30 d</option>
+        </select>
+      </label>
+    </div>
+    <p id="site-status" role="status"></p>
+    <div id="report" hidden>
+      <p id="window"></p>
+      <section><h2>Top pages</h2><ul id="pages"></ul></section>
+      <section><h2>Top referrals</h2><ul id="sources"></ul></section>
+    </div>
+  </main>
+</body>
+</html>
