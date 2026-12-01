@@ -116,6 +116,8 @@ function renderRows(id, rows, site, referrals = false) {
     );
     if (canLink) primary.append(icon('chevron'));
     if (referrals && canLink && website) {
+      // Revisit Marginalia's backlink search with the query
+      // `site:${url.hostname} links:${website.hostname}`.
       const searchUrl = new URL('https://www.google.com/search');
       searchUrl.search = new URLSearchParams({ q: website.hostname, as_sitesearch: url.hostname });
       const search = document.createElement('a');
