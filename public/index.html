@@ -13,36 +13,54 @@
   <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <main>
+  <div class="app">
     <header>
-      <h1>Netlitics</h1>
       <div class="header-actions">
-        <button id="sign-in" disabled>Sign in to Netlify</button>
-        <button id="sign-out" hidden>Sign out</button>
         <div class="activity">
           <a id="reload" href="." aria-label="Loading" aria-disabled="true" tabindex="-1"><span aria-hidden="true">↻</span></a>
         </div>
       </div>
     </header>
-    <p id="status" role="status"></p>
-    <div id="picker" class="filters" hidden>
-      <label class="filter">
-        <select id="sites" aria-label="Site"></select>
-      </label>
-      <label class="filter">
-        <select id="timeframe" aria-label="Timeframe">
-          <option value="1">24h</option>
-          <option value="7">1w</option>
-          <option value="30">30d</option>
-        </select>
-      </label>
-    </div>
-    <p id="site-status" role="status"></p>
-    <div id="report" hidden>
-      <p id="window"></p>
-      <section><h2>Top pages</h2><ul id="pages"></ul></section>
-      <section><h2>Top referrals</h2><ul id="sources"></ul></section>
-    </div>
-  </main>
+    <main>
+      <div>
+        <p id="status" role="status"></p>
+        <div id="picker" class="filters" hidden>
+          <label class="filter">
+            <select id="sites" aria-label="Site"></select>
+          </label>
+          <label class="filter">
+            <select id="timeframe" aria-label="Timeframe">
+              <option value="1">24h</option>
+              <option value="7">1w</option>
+              <option value="30">30d</option>
+            </select>
+          </label>
+        </div>
+        <p id="site-status" role="status"></p>
+        <div id="report" hidden>
+          <p id="window"></p>
+          <section><h2>Top pages</h2><ul id="pages"></ul></section>
+          <section><h2>Top referrals</h2><ul id="sources"></ul></section>
+        </div>
+      </div>
+    </main>
+    <footer>
+      <div class="app-card">
+        <div class="app-card-intro">
+          <img src="/icon-192.png" alt="" width="60" height="60">
+          <h1>Netlitics</h1>
+          <p>See your most visited pages and where your visitors come from with Netlify Web Analytics. <a href="https://github.com/jimniels/netlitics" target="_blank" rel="noopener noreferrer">Learn more on GitHub</a></p>
+        </div>
+        <ul class="footer-actions">
+          <li>
+            <button id="footer-account" class="row-main" type="button" disabled>
+              <span id="account-label">Sign in with Netlify</span>
+              <span class="chevron" aria-hidden="true"></span>
+            </button>
+          </li>
+        </ul>
+      </div>
+    </footer>
+  </div>
 </body>
 </html>

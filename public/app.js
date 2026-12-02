@@ -1,8 +1,8 @@
 import { authorizationUrl, readCallback, discoverSites, rankings, siteLabel } from './netlify.js';
 
 const byId = id => document.getElementById(id);
-const signIn = byId('sign-in');
-const signOut = byId('sign-out');
+const footerAccount = byId('footer-account');
+const accountLabel = byId('account-label');
 const reload = byId('reload');
 const status = byId('status');
 const picker = byId('picker');
@@ -22,6 +22,27 @@ let request;
 let siteRequest;
 let selectedSite = '';
 let starting = true;
+let clientId;
+
+function updateAccountAction() {
+  accountLabel.textContent = auth ? 'Sign out' : 'Sign in with Netlify';
+  footerAccount.classList.toggle('sign-out', Boolean(auth));
+  footerAccount.disabled = !auth && !clientId;
+}
+
+function handleAccountAction() {
+  if (auth) {
+    reset();
+  } else if (clientId) {
+    const state = crypto.randomUUID();
+    sessionStorage.setItem(stateKey, JSON.stringify({ state, startedAt: Date.now() }));
+    starting = true;
+    updateActivity();
+    location.assign(authorizationUrl(clientId, redirectUri, state));
+  }
+}
+
+footerAccount.addEventListener('click', handleAccountAction);
 
 function updateActivity() {
   const loading = starting || Boolean(request && !request.signal.aborted) ||
@@ -52,14 +73,14 @@ function reset(message = '') {
   sessionStorage.removeItem(stateKey);
   auth = null;
   siteStatus.textContent = '';
-  picker.hidden = report.hidden = signOut.hidden = true;
-  signIn.hidden = false;
+  picker.hidden = report.hidden = true;
+  updateAccountAction();
   status.textContent = message;
 }
 
 function signedIn() {
   if (auth?.token && (auth.expiresAt === null || auth.expiresAt > Date.now())) return true;
-  reset();
+  reset(auth ? 'Your Netlify session expired. Sign in again.' : undefined);
   return false;
 }
 
@@ -137,7 +158,7 @@ function renderRows(id, rows, site, referrals = false) {
 async function loadReport() {
   request?.abort();
   updateActivity();
-  report.hidden = true;
+  picker.hidden = report.hidden = true;
   if (!signedIn()) return;
   status.textContent = '';
   const site = sites.get(select.value);
@@ -154,10 +175,12 @@ async function loadReport() {
     byId('window').textContent = date.formatRange(new Date(from), new Date(to));
     renderRows('pages', pages, site);
     renderRows('sources', sources, site, true);
-    report.hidden = false;
+    picker.hidden = report.hidden = false;
     status.textContent = '';
   } catch (error) {
-    if (!signal.aborted && [401, 402, 403, 404].includes(error.status)) {
+    if (signal.aborted) return;
+    picker.hidden = false;
+    if ([401, 402, 403, 404].includes(error.status)) {
       status.textContent = 'Analytics unavailable for this site. Check whether Web Analytics is enabled and your account has access.';
       return;
     }
@@ -182,12 +205,12 @@ function showSites(entries) {
   reloadGroup.append(new Option('Reload sites', updateOption));
   select.replaceChildren(siteGroup, reloadGroup);
   select.value = selectedSite;
-  picker.hidden = false;
   if (!selectedSite) {
     request?.abort();
     updateActivity();
     report.hidden = true;
-    status.textContent = '';
+    picker.hidden = false;
+    status.textContent = 'No sites with accessible Web Analytics found.';
   } else if (previous !== selectedSite) {
     void loadReport();
   }
@@ -224,13 +247,15 @@ async function refreshSites({ manual = false, background = false } = {}) {
 }
 
 async function loadSites() {
-  signIn.hidden = true;
-  signOut.hidden = false;
+  status.textContent = '';
   const cache = stored(localStorage, siteCacheKey);
   const hasCache = cache?.sessionId === auth.sessionId &&
     Array.isArray(cache?.entries) && Number.isFinite(cache.checkedAt);
   showSites(hasCache ? cache.entries : []);
-  if (!hasCache) picker.hidden = true;
+  if (!hasCache) {
+    picker.hidden = true;
+    status.textContent = '';
+  }
   if (hasCache && Date.now() - cache.checkedAt < (cache.entries.length ? 7 * 24 * hour : hour)) return;
   await refreshSites({ background: hasCache });
 }
@@ -256,14 +281,7 @@ async function start() {
 
   const response = await fetch('/config.json');
   if (!response.ok) throw new Error('Unable to load the local configuration.');
-  const { clientId } = await response.json();
-  signIn.disabled = !clientId;
-  signIn.addEventListener('click', () => {
-    const state = crypto.randomUUID();
-    sessionStorage.setItem(stateKey, JSON.stringify({ state, startedAt: Date.now() }));
-    location.assign(authorizationUrl(clientId, redirectUri, state));
-  });
-  signOut.addEventListener('click', () => reset());
+  ({ clientId } = await response.json());
   select.addEventListener('change', () => {
     if (select.value === updateOption) {
       select.value = selectedSite;
@@ -276,11 +294,11 @@ async function start() {
   timeframe.addEventListener('change', loadReport);
 
   auth = stored(localStorage, authKey);
+  updateAccountAction();
   window.addEventListener('storage', event => {
     if (event.key === authKey) location.reload();
   });
   if (callbackError) {
-    if (auth) signOut.hidden = false;
     status.textContent = callbackError;
   } else if (signedIn()) {
     if (!auth.sessionId) {
