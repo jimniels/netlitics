@@ -11,11 +11,14 @@ const siteStatus = byId('site-status');
 const select = byId('sites');
 const timeframe = byId('timeframe');
 const report = byId('report');
+const reportRange = byId('report-range');
+const reportUpdated = byId('report-updated');
 const authKey = 'netlitics.auth';
 const stateKey = 'netlitics.pending';
 const siteCacheKey = 'netlitics.sites';
 const updateOption = 'action:update-sites';
-const hour = 3_600_000;
+const minute = 60_000;
+const hour = 60 * minute;
 const redirectUri = location.origin + '/';
 let auth;
 let sites = new Map();
@@ -24,6 +27,24 @@ let siteRequest;
 let selectedSite = '';
 let starting = true;
 let clientId;
+let reportClock;
+
+function showReportWindow(from, to) {
+  const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  reportRange.textContent = date.formatRange(new Date(from), new Date(to));
+  const updatedAt = Date.now();
+  reportUpdated.dateTime = new Date(updatedAt).toISOString();
+  function updateAge() {
+    const minutes = Math.max(0, Math.floor((Date.now() - updatedAt) / minute));
+    let age = 'just now';
+    if (minutes >= 1440) age = Math.floor(minutes / 1440) + 'd ago';
+    else if (minutes >= 60) age = Math.floor(minutes / 60) + 'h ago';
+    else if (minutes > 0) age = minutes + 'm ago';
+    reportUpdated.textContent = age;
+  }
+  updateAge();
+  reportClock = setInterval(updateAge, minute);
+}
 
 function updateAccountAction() {
   if (starting) return;
@@ -67,6 +88,7 @@ function stored(storage, key) {
 }
 
 function reset(message = '') {
+  clearInterval(reportClock);
   request?.abort();
   siteRequest?.abort();
   updateActivity();
@@ -158,6 +180,7 @@ function renderRows(id, rows, site, referrals = false) {
 }
 
 async function loadReport() {
+  clearInterval(reportClock);
   request?.abort();
   updateActivity();
   picker.hidden = report.hidden = true;
@@ -173,10 +196,9 @@ async function loadReport() {
       site.id, auth.token, signal, fetch, Date.now(), Number(timeframe.value),
     );
     if (signal.aborted) return;
-    const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-    byId('window').textContent = date.formatRange(new Date(from), new Date(to));
     renderRows('pages', pages, site);
     renderRows('sources', sources, site, true);
+    showReportWindow(from, to);
     picker.hidden = report.hidden = false;
     status.textContent = '';
   } catch (error) {
@@ -208,6 +230,7 @@ async function showSites(entries) {
   select.replaceChildren(siteGroup, reloadGroup);
   select.value = selectedSite;
   if (!selectedSite) {
+    clearInterval(reportClock);
     request?.abort();
     updateActivity();
     report.hidden = true;
