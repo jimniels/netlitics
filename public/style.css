@@ -66,7 +66,7 @@ li + li::before { content: ''; position: absolute; inset: 0 var(--row-inset) aut
 footer { padding-bottom: 2rem; }
 .footer-about { margin: .5rem var(--row-inset) 0; color: var(--muted); font-size: .8125rem; }
 .footer-about a { color: var(--accent); }
-main:has(#picker:not([hidden]), #report:not([hidden]), #status:not(:empty), #site-status:not(:empty)) + footer { margin-top: 1rem; }
+main:not([hidden]):has(#picker:not([hidden]), #report:not([hidden]), #status:not(:empty), #site-status:not(:empty)) + footer { margin-top: 1rem; }
 .footer-actions .row-main { justify-content: space-between; border-radius: 0; text-align: start; }
 #footer-account { color: var(--accent); }
 #footer-account.sign-out { color: #c52232; }

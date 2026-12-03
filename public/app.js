@@ -4,6 +4,7 @@ const byId = id => document.getElementById(id);
 const footerAccount = byId('footer-account');
 const accountLabel = byId('account-label');
 const reload = byId('reload');
+const mainContent = byId('main-content');
 const status = byId('status');
 const picker = byId('picker');
 const siteStatus = byId('site-status');
@@ -25,6 +26,7 @@ let starting = true;
 let clientId;
 
 function updateAccountAction() {
+  if (starting) return;
   accountLabel.textContent = auth ? 'Sign out' : 'Sign in with Netlify';
   footerAccount.classList.toggle('sign-out', Boolean(auth));
   footerAccount.disabled = !auth && !clientId;
@@ -191,7 +193,7 @@ async function loadReport() {
   }
 }
 
-function showSites(entries) {
+async function showSites(entries) {
   const previous = selectedSite;
   sites = new Map(entries.map(site => [site.id, site]));
   selectedSite = sites.has(previous) ? previous : entries[0]?.id ?? '';
@@ -212,7 +214,7 @@ function showSites(entries) {
     picker.hidden = false;
     status.textContent = 'No sites with accessible Web Analytics found.';
   } else if (previous !== selectedSite) {
-    void loadReport();
+    await loadReport();
   }
 }
 
@@ -224,7 +226,8 @@ async function refreshSites({ manual = false, background = false } = {}) {
   const { signal } = siteRequest;
   updateActivity();
   const token = auth.token;
-  select.lastElementChild.firstElementChild.disabled = true;
+  const reloadSites = select.querySelector('option[value="' + updateOption + '"]');
+  if (reloadSites) reloadSites.disabled = true;
   siteStatus.textContent = '';
   try {
     const entries = await discoverSites(token, fetch, signal);
@@ -234,13 +237,14 @@ async function refreshSites({ manual = false, background = false } = {}) {
     localStorage.setItem(siteCacheKey, JSON.stringify({
       entries: cachedSites, checkedAt: Date.now(), sessionId: auth.sessionId,
     }));
-    showSites(cachedSites);
+    await showSites(cachedSites);
+    return true;
   } catch (error) {
     if (signal.aborted || stored(localStorage, authKey)?.token !== token) return;
     if (error.status === 401) reset('Netlify rejected this session. Sign in again.');
     else if (!background) siteStatus.textContent = error.message;
   } finally {
-    if (!signal.aborted) select.lastElementChild.firstElementChild.disabled = false;
+    if (reloadSites) reloadSites.disabled = false;
     if (siteRequest?.signal === signal) siteRequest = undefined;
     updateActivity();
   }
@@ -251,13 +255,15 @@ async function loadSites() {
   const cache = stored(localStorage, siteCacheKey);
   const hasCache = cache?.sessionId === auth.sessionId &&
     Array.isArray(cache?.entries) && Number.isFinite(cache.checkedAt);
-  showSites(hasCache ? cache.entries : []);
-  if (!hasCache) {
-    picker.hidden = true;
-    status.textContent = '';
+  const fresh = hasCache && Date.now() - cache.checkedAt < (cache.entries.length ? 7 * 24 * hour : hour);
+  if (fresh) {
+    await showSites(cache.entries);
+    return;
   }
-  if (hasCache && Date.now() - cache.checkedAt < (cache.entries.length ? 7 * 24 * hour : hour)) return;
-  await refreshSites({ background: hasCache });
+  const refreshed = await refreshSites({ background: hasCache });
+  if (!refreshed && hasCache && auth?.sessionId === cache.sessionId) {
+    await showSites(cache.entries);
+  }
 }
 
 async function start() {
@@ -294,7 +300,6 @@ async function start() {
   timeframe.addEventListener('change', loadReport);
 
   auth = stored(localStorage, authKey);
-  updateAccountAction();
   window.addEventListener('storage', event => {
     if (event.key === authKey) location.reload();
   });
@@ -313,5 +318,7 @@ async function start() {
 
 start().catch(error => { status.textContent = error.message; }).finally(() => {
   starting = false;
+  updateAccountAction();
+  mainContent.hidden = false;
   updateActivity();
 });

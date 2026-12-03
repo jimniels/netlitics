@@ -17,7 +17,7 @@ A dependency-free local Netlify Web Analytics prototype. The site picker checks 
 
 ## Prototype limits
 
-- The site picker caches verified sites in the browser for seven days, or one hour for an empty list. On the first load after expiry, it shows the previous list while checking again. **Reload sites** clears the saved list and checks immediately. Analytics reports are fetched fresh, and signing out clears the site cache.
+- The site picker caches verified sites in the browser for seven days, or one hour for an empty list. On the first load after expiry, it checks again before showing the dashboard and falls back to the previous list if the check fails and the session is still valid. **Reload sites** clears the saved list and checks immediately. Analytics reports are fetched fresh, and signing out clears the site cache.
 
 - A random, single-use OAuth state lives in session storage for up to 15 minutes. The callback clears the URL fragment and stores the bearer token in local storage. Sign-out clears the local session. Revoke the application's grant from Netlify if you also want to invalidate access there.
 - Local storage makes the token accessible to scripts on this origin. Serve this prototype from a dedicated local origin. For a shared deployment, consider an authorization-code flow with server-side token storage.
