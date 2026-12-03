@@ -28,7 +28,8 @@
 body { margin: 0; background: var(--background); color: var(--text); }
 .app { display: flex; flex-direction: column; box-sizing: content-box; min-height: 100vh; min-height: 100dvh; max-width: 34rem; margin: 0 auto; padding-inline: 1rem; }
 .app > header { margin-top: clamp(1.5rem, 6vw, 4rem); }
-header { display: flex; justify-content: flex-end; margin-bottom: 1.75rem; }
+header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1.75rem; }
+h1 { margin: 0; font-size: 2rem; line-height: 1.2; font-weight: 750; letter-spacing: -.055em; }
 h2 { margin: 1.75rem var(--row-inset) .55rem; font-size: .9375rem; font-weight: 600; color: var(--muted); }
 button, select { font: inherit; }
 button { min-height: 2.75rem; padding: .45rem .85rem; border: 0; border-radius: .5rem; color: var(--accent); background: transparent; cursor: pointer; }
@@ -63,14 +64,8 @@ li + li::before { content: ''; position: absolute; inset: 0 var(--row-inset) aut
 
 .header-actions { display: flex; align-items: center; gap: .2rem; }
 footer { padding-bottom: 2rem; }
-.app-card { background: var(--surface); border-radius: var(--group-radius); overflow: hidden; }
-.app-card-intro { position: relative; padding: 1rem var(--row-inset); }
-.app-card-intro::after { content: ''; position: absolute; inset: auto var(--row-inset) 0; border-top: 1px solid var(--divider); }
-.app-card-intro img { display: block; }
-.app-card-intro h1 { margin: .75rem 0 .25rem; color: var(--text); font-size: 1.25rem; font-weight: 700; }
-.app-card-intro p { margin: 0; color: var(--muted); }
-.app-card-intro a { color: var(--accent); }
-.app-card .footer-actions { background: transparent; border-radius: 0; }
+.footer-about { margin: .5rem var(--row-inset) 0; color: var(--muted); font-size: .8125rem; }
+.footer-about a { color: var(--accent); }
 main:has(#picker:not([hidden]), #report:not([hidden]), #status:not(:empty), #site-status:not(:empty)) + footer { margin-top: 1rem; }
 .footer-actions .row-main { justify-content: space-between; border-radius: 0; text-align: start; }
 #footer-account { color: var(--accent); }
