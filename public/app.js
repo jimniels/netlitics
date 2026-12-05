@@ -4,6 +4,7 @@ const byId = id => document.getElementById(id);
 const footerAccount = byId('footer-account');
 const accountLabel = byId('account-label');
 const reload = byId('reload');
+const reloadIcon = reload.firstElementChild;
 const mainContent = byId('main-content');
 const status = byId('status');
 const picker = byId('picker');
@@ -28,8 +29,10 @@ let selectedSite = '';
 let starting = true;
 let clientId;
 let reportClock;
+let reloadSettle;
 
 function showReportWindow(from, to) {
+  clearInterval(reportClock);
   const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
   reportRange.textContent = date.formatRange(new Date(from), new Date(to));
   const updatedAt = Date.now();
@@ -70,13 +73,32 @@ footerAccount.addEventListener('click', handleAccountAction);
 function updateActivity() {
   const loading = starting || Boolean(request && !request.signal.aborted) ||
     Boolean(siteRequest && !siteRequest.signal.aborted);
-  reload.setAttribute('aria-label', loading ? 'Loading' : 'Reload page');
+  if (loading === reload.disabled) return;
+
+  const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!loading && motion) {
+    const { transform, opacity } = getComputedStyle(reloadIcon);
+    const matrix = new DOMMatrixReadOnly(transform === 'none' ? undefined : transform);
+    const angle = (Math.atan2(matrix.b, matrix.a) * 180 / Math.PI + 360) % 360;
+    const turnDuration = (1 - angle / 360) * 850;
+    const duration = turnDuration + 140;
+    reloadSettle = reloadIcon.animate([
+      { transform: `rotate(${angle}deg)`, opacity },
+      { transform: 'rotate(360deg)', opacity, offset: turnDuration / duration },
+      { transform: 'rotate(360deg)', opacity: 1 },
+    ], { duration });
+  } else if (loading) {
+    reloadSettle?.cancel();
+  }
+  reload.setAttribute('aria-label', loading ? 'Loading' : 'Refresh analytics');
   reload.setAttribute('aria-disabled', String(loading));
-  reload.tabIndex = loading ? -1 : 0;
+  reload.disabled = loading;
 }
 
-reload.addEventListener('click', event => {
-  if (reload.getAttribute('aria-disabled') === 'true') event.preventDefault();
+reload.addEventListener('click', () => {
+  if (!auth) void initialize();
+  else if (sites.has(select.value)) void loadReport({ keepReport: true });
+  else void refreshSites({ manual: true });
 });
 
 function stored(storage, key) {
@@ -179,15 +201,19 @@ function renderRows(id, rows, site, referrals = false) {
   }
 }
 
-async function loadReport() {
-  clearInterval(reportClock);
+async function loadReport({ keepReport = false } = {}) {
   request?.abort();
-  updateActivity();
-  picker.hidden = report.hidden = true;
+  if (!keepReport || report.hidden) {
+    clearInterval(reportClock);
+    picker.hidden = report.hidden = true;
+  }
   if (!signedIn()) return;
   status.textContent = '';
   const site = sites.get(select.value);
-  if (!site) return;
+  if (!site) {
+    updateActivity();
+    return;
+  }
   request = new AbortController();
   const { signal } = request;
   updateActivity();
@@ -203,6 +229,8 @@ async function loadReport() {
     status.textContent = '';
   } catch (error) {
     if (signal.aborted) return;
+    clearInterval(reportClock);
+    report.hidden = true;
     picker.hidden = false;
     if ([401, 402, 403, 404].includes(error.status)) {
       status.textContent = 'Analytics unavailable for this site. Check whether Web Analytics is enabled and your account has access.';
@@ -311,21 +339,7 @@ async function start() {
   const response = await fetch('/config.json');
   if (!response.ok) throw new Error('Unable to load the local configuration.');
   ({ clientId } = await response.json());
-  select.addEventListener('change', () => {
-    if (select.value === updateOption) {
-      select.value = selectedSite;
-      void refreshSites({ manual: true });
-      return;
-    }
-    selectedSite = select.value;
-    void loadReport();
-  });
-  timeframe.addEventListener('change', loadReport);
-
   auth = stored(localStorage, authKey);
-  window.addEventListener('storage', event => {
-    if (event.key === authKey) location.reload();
-  });
   if (callbackError) {
     status.textContent = callbackError;
   } else if (signedIn()) {
@@ -339,9 +353,33 @@ async function start() {
   }
 }
 
-start().catch(error => { status.textContent = error.message; }).finally(() => {
-  starting = false;
-  updateAccountAction();
-  mainContent.hidden = false;
-  updateActivity();
+select.addEventListener('change', () => {
+  if (select.value === updateOption) {
+    select.value = selectedSite;
+    void refreshSites({ manual: true });
+    return;
+  }
+  selectedSite = select.value;
+  void loadReport();
 });
+timeframe.addEventListener('change', () => void loadReport());
+window.addEventListener('storage', event => {
+  if (event.key === authKey) location.reload();
+});
+
+async function initialize() {
+  starting = true;
+  updateActivity();
+  try {
+    await start();
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    starting = false;
+    updateAccountAction();
+    mainContent.hidden = false;
+    updateActivity();
+  }
+}
+
+void initialize();

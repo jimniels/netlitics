@@ -74,11 +74,12 @@ main:not([hidden]):has(#picker:not([hidden]), #report:not([hidden]), #status:not
   #footer-account.sign-out { color: #ff6973; }
 }
 .activity { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; }
-#reload { display: grid; place-items: center; width: 100%; height: 100%; color: var(--accent); font: 1.5rem/1 system-ui, sans-serif; text-decoration: none; border-radius: .5rem; }
-#reload[aria-disabled="true"] { cursor: default; pointer-events: none; }
-#reload[aria-disabled="true"] span { animation: activity-spin .85s linear infinite; }
+#reload { display: grid; place-items: center; width: 100%; height: 100%; padding: 0; color: var(--accent); font: 1.5rem/1 system-ui, sans-serif; text-decoration: none; border-radius: .5rem; }
+.reload-icon { display: block; width: 1.5rem; height: 1.5rem; transform-box: view-box; transform-origin: center; }
+#reload[aria-disabled="true"] { cursor: default; pointer-events: none; opacity: 1; }
+#reload[aria-disabled="true"] .reload-icon { opacity: .55; animation: activity-spin .85s linear infinite; }
 @keyframes activity-spin { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) {
   #reload[aria-disabled="true"] { color: var(--muted); }
-  #reload[aria-disabled="true"] span { animation: none; }
+  #reload[aria-disabled="true"] .reload-icon { animation: none; }
 }
