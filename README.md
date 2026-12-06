@@ -2,7 +2,7 @@
 
 [Netlitics](https://netlitics.netlify.app/) (`/Netlify+Analytics/`) is an easy way to check your top visited pages and where visitors come from. It works with any site on Netlify that has web analytics enabled.
 
-Netlitics has no third-party code dependencies. You sign in directly with Netlify, and your browser stores the access token and uses it to make requests to Netlify. The token is never sent to or stored on a server I control.
+Technical note: this is is a static website with zero third-party code dependencies. You authorize the app directly with Netlify, and the resulting access token is stored in your browser. Your browser then makes API requests directly to Netlify. I don’t collect or store your token or analytics data on a server. That said, you’re entrusting this app with an access token to your Netlify account. Malicious code executing on the app’s origin could access that token. As with any app you authorize, use your own judgment. You can inspect the source code on GitHub and revoke the app’s access from your Netlify account at any time.
 
 ## Development
 
