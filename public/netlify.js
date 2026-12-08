@@ -126,5 +126,5 @@ export async function rankings(siteId, token, signal, fetcher = fetch, to = Date
     getRanking(siteId, 'sources', 100, token, signal, fetcher, to, from),
     getRanking(siteId, 'pages', 10, token, signal, fetcher, to, from),
   ]);
-  return { from, to, sources: sources.filter(row => row.resource && row.count >= 5), pages };
+  return { from, to, sources: sources.filter(row => row.resource && row.count >= 3), pages };
 }

@@ -76,7 +76,7 @@ test('rankings use the same rolling window and adapt the digest threshold', asyn
     const sources = url.pathname === '/v2/site-id/ranking/sources';
     assert.equal(url.pathname, '/v2/site-id/ranking/' + (sources ? 'sources' : 'pages'));
     assert.equal(url.searchParams.get('limit'), sources ? '100' : '10');
-    return Response.json({ data: [{ resource: 'first', count: 5 }, { resource: 'second', count: 4 }] });
+    return Response.json({ data: [{ resource: 'first', count: 3 }, { resource: 'second', count: 2 }] });
   }, to);
   assert.equal(report.sources.length, 1);
   assert.equal(report.pages.length, 2);

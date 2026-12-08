@@ -1,6 +1,6 @@
 # Netlitics development
 
-A dependency-free local Netlify Web Analytics prototype. The site picker checks every page of sites available to the signed-in user and only shows sites with accessible Web Analytics. The report adapts the existing analytics-blog-digest rankings for the last 24 hours, 7 days, or 30 days, including ten top pages and sources with at least five hits.
+A dependency-free local Netlify Web Analytics prototype. The site picker checks every page of sites available to the signed-in user and only shows sites with accessible Web Analytics. The report adapts the existing analytics-blog-digest rankings for the last 24 hours, 7 days, or 30 days, including ten top pages and sources with at least three hits.
 
 ## Run locally
 
