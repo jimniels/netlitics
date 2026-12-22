@@ -71,39 +71,53 @@ async function listSites(token, fetcher, signal) {
       throw new Error('Netlify returned an unexpected pagination URL.');
     }
   }
-  return [...sites.values()].sort((a, b) => siteLabel(a).localeCompare(siteLabel(b)));
+  return [...sites.values()];
+}
+
+export function analyticsUnavailable(error) {
+  return [401, 402, 403, 404].includes(error.status);
 }
 
 export async function discoverSites(token, fetcher = fetch, signal) {
   const sites = await listSites(token, fetcher, signal);
-  const available = [];
-  let analyticsDenied = false;
+  const entries = [];
   const to = Date.now();
   for (let start = 0; start < sites.length; start += 4) {
     signal?.throwIfAborted();
     const batch = await Promise.all(sites.slice(start, start + 4).map(async site => {
+      let available = true;
       try {
         await getRanking(site.id, 'pages', 1, token, signal, fetcher, to);
-        return site;
       } catch (error) {
-        if (error.status === 401) {
-          analyticsDenied = true;
-          return null;
-        }
-        if ([402, 403, 404].includes(error.status)) return null;
-        throw error;
+        if (!analyticsUnavailable(error)) throw error;
+        available = false;
       }
+      // Keep only the fields needed by the picker and report in the browser cache.
+      const { id, name, custom_domain, ssl_url, url, account_id, account_name, account_slug } = site;
+      return { id, name, custom_domain, ssl_url, url, available,
+        teamId: account_id || account_slug || account_name,
+        teamName: account_name || account_slug || 'Sites',
+      };
     }));
-    available.push(...batch.filter(Boolean));
+    entries.push(...batch);
   }
-  if (!available.length && analyticsDenied) {
-    throw new Error('Netlify sign-in worked, but Web Analytics rejected access. Check that your account can view Web Analytics for an enabled site.');
-  }
-  return available;
+  return entries;
 }
 
 export function siteLabel(site) {
   return site.custom_domain || site.name || site.id;
+}
+
+export function groupSites(entries) {
+  const teams = new Map();
+  for (const site of entries) {
+    if (!teams.has(site.teamId)) teams.set(site.teamId, { label: site.teamName, sites: [] });
+    teams.get(site.teamId).sites.push(site);
+  }
+  for (const team of teams.values()) {
+    team.sites.sort((a, b) => b.available - a.available || siteLabel(a).localeCompare(siteLabel(b)));
+  }
+  return [...teams.values()].sort((a, b) => a.label.localeCompare(b.label));
 }
 
 async function getRanking(siteId, resource, limit, token, signal, fetcher, to, from = to - day) {

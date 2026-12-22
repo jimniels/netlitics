@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { authorizationUrl, readCallback, discoverSites, rankings } from '../public/netlify.js';
+import { authorizationUrl, readCallback, discoverSites, groupSites, rankings } from '../public/netlify.js';
 
 test('OAuth requests a token and accepts only a fresh matching state', () => {
   const callback = 'http://localhost:4173/';
@@ -19,7 +19,7 @@ test('OAuth requests a token and accepts only a fresh matching state', () => {
   assert.throws(() => readCallback(params, pending, 200), /did not authorize/);
 });
 
-test('site discovery paginates and keeps only sites with accessible analytics', async () => {
+test('site discovery paginates and marks unavailable sites without dropping them', async () => {
   let calls = 0;
   const checked = [];
   const sites = await discoverSites('fake', async (url, options) => {
@@ -40,17 +40,40 @@ test('site discovery paginates and keeps only sites with accessible analytics', 
       : Response.json([{ id: 'a', name: 'A' }, { id: 'z', name: 'Z' }, { id: 'disabled' }, { id: 'unauthorized' }]);
   });
   assert.equal(calls, 2);
-  assert.deepEqual(sites.map(site => site.id), ['a', 'z']);
-  assert.deepEqual(checked, ['/v2/a/ranking/pages', '/v2/disabled/ranking/pages', '/v2/unauthorized/ranking/pages', '/v2/z/ranking/pages']);
+  assert.deepEqual(groupSites(sites)[0].sites.map(site => [site.id, site.available]), [
+    ['a', true], ['z', true], ['disabled', false], ['unauthorized', false],
+  ]);
+  assert.deepEqual(checked.sort(), ['/v2/a/ranking/pages', '/v2/disabled/ranking/pages', '/v2/unauthorized/ranking/pages', '/v2/z/ranking/pages']);
 });
 
 test('analytics rejection is distinct from an invalid Sites API session', async () => {
-  await assert.rejects(discoverSites('fake', async input =>
+  const sites = await discoverSites('fake', async input =>
     new URL(input).hostname === 'api.netlify.com'
-      ? Response.json([{ id: 'a' }])
-      : new Response(null, { status: 401 })), /sign-in worked/);
+      ? Response.json([{ id: '401' }, { id: '402' }, { id: '403' }, { id: '404' }])
+      : new Response(null, { status: Number(new URL(input).pathname.split('/')[2]) }));
+  assert.equal(sites.length, 4);
+  assert.ok(sites.every(site => site.available === false));
   await assert.rejects(discoverSites('fake', async () =>
     new Response(null, { status: 401 })), { status: 401 });
+});
+
+test('picker groups by team ID and sorts by availability then displayed domain within each team', async () => {
+  const team = { account_id: 't1', account_name: 'Jim Nielsen', account_slug: 'jim' };
+  const input = [
+    { ...team, id: '1', name: 'a', custom_domain: 'logo.example' },
+    { ...team, id: '2', name: 'b', custom_domain: 'notes.example' },
+    { ...team, id: '3', name: 'c', custom_domain: 'gimmie.example' },
+    { ...team, id: '4', name: 'd', custom_domain: 'blog.example' },
+    { id: '5', account_slug: 'alex', name: 'another-site' },
+    { id: '6', account_id: 't2', account_name: 'Jim Nielsen' },
+  ];
+  const entries = await discoverSites('fake', async url => {
+    if (new URL(url).hostname === 'api.netlify.com') return Response.json(input);
+    return /\/v2\/(1|3|5)\//.test(url) ? new Response(null, { status: 403 }) : Response.json({ data: [] });
+  });
+  const teams = groupSites(entries);
+  assert.deepEqual(teams.map(team => team.label), ['alex', 'Jim Nielsen', 'Jim Nielsen']);
+  assert.deepEqual(teams.map(team => team.sites.map(site => site.id)), [['5'], ['4', '2', '3', '1'], ['6']]);
 });
 
 test('analytics discovery surfaces rate limits instead of reporting no eligible sites', async () => {

@@ -1,4 +1,6 @@
-import { authorizationUrl, readCallback, discoverSites, rankings, siteLabel } from './netlify.js';
+import {
+  authorizationUrl, readCallback, discoverSites, groupSites, rankings, siteLabel, analyticsUnavailable,
+} from './netlify.js';
 
 const byId = id => document.getElementById(id);
 const footerAccount = byId('footer-account');
@@ -17,6 +19,7 @@ const reportUpdated = byId('report-updated');
 const authKey = 'netlitics.auth';
 const stateKey = 'netlitics.pending';
 const siteCacheKey = 'netlitics.sites';
+const siteCacheVersion = 2;
 const updateOption = 'action:update-sites';
 const minute = 60_000;
 const hour = 60 * minute;
@@ -97,7 +100,7 @@ function updateActivity() {
 
 reload.addEventListener('click', () => {
   if (!auth) void initialize();
-  else if (sites.has(select.value)) void loadReport({ keepReport: true });
+  else if (sites.get(select.value)?.available) void loadReport({ keepReport: true });
   else void refreshSites({ manual: true });
 });
 
@@ -110,7 +113,7 @@ function stored(storage, key) {
 }
 
 function reset(message = '') {
-  clearInterval(reportClock);
+  clearReport();
   request?.abort();
   siteRequest?.abort();
   updateActivity();
@@ -119,7 +122,10 @@ function reset(message = '') {
   sessionStorage.removeItem(stateKey);
   auth = null;
   siteStatus.textContent = '';
-  picker.hidden = report.hidden = true;
+  picker.hidden = true;
+  sites.clear();
+  selectedSite = '';
+  select.replaceChildren();
   updateAccountAction();
   status.textContent = message;
 }
@@ -201,19 +207,34 @@ function renderRows(id, rows, site, referrals = false) {
   }
 }
 
+function clearReport() {
+  clearInterval(reportClock);
+  report.hidden = true;
+  reportRange.textContent = reportUpdated.textContent = '';
+  reportUpdated.removeAttribute('datetime');
+  byId('pages').replaceChildren();
+  byId('sources').replaceChildren();
+}
+
+function showUnavailable() {
+  clearReport();
+  timeframe.disabled = true;
+  siteStatus.textContent = 'Check that Web Analytics is enabled for this site in Netlify and that you have permission to view it.';
+}
+
 async function loadReport({ keepReport = false } = {}) {
   request?.abort();
-  if (!keepReport || report.hidden) {
-    clearInterval(reportClock);
-    picker.hidden = report.hidden = true;
-  }
   if (!signedIn()) return;
   status.textContent = '';
+  siteStatus.textContent = '';
   const site = sites.get(select.value);
-  if (!site) {
+  if (!site?.available) {
+    showUnavailable();
     updateActivity();
     return;
   }
+  timeframe.disabled = false;
+  if (!keepReport) clearReport();
   request = new AbortController();
   const { signal } = request;
   updateActivity();
@@ -229,13 +250,15 @@ async function loadReport({ keepReport = false } = {}) {
     status.textContent = '';
   } catch (error) {
     if (signal.aborted) return;
-    clearInterval(reportClock);
-    report.hidden = true;
-    picker.hidden = false;
-    if ([401, 402, 403, 404].includes(error.status)) {
-      status.textContent = 'Analytics unavailable for this site. Check whether Web Analytics is enabled and your account has access.';
+    if (analyticsUnavailable(error)) {
+      // Access may have changed since the last site check.
+      site.available = false;
+      localStorage.removeItem(siteCacheKey);
+      renderSiteOptions(groupSites(sites.values()));
+      showUnavailable();
       return;
     }
+    clearReport();
     handleError(error, signal);
   } finally {
     if (request?.signal === signal) request = undefined;
@@ -243,28 +266,42 @@ async function loadReport({ keepReport = false } = {}) {
   }
 }
 
-async function showSites(entries) {
-  const previous = selectedSite;
-  sites = new Map(entries.map(site => [site.id, site]));
-  selectedSite = sites.has(previous) ? previous : entries[0]?.id ?? '';
-  const options = entries.map(site => new Option(siteLabel(site), site.id));
-  if (!options.length) options.push(new Option('No sites found', ''));
-  const siteGroup = document.createElement('optgroup');
-  siteGroup.label = 'Sites';
-  siteGroup.append(...options);
+function renderSiteOptions(teams) {
+  const groups = teams.map(team => {
+    const group = document.createElement('optgroup');
+    group.label = team.label;
+    for (const site of team.sites) {
+      const label = site.available ? '🟢 ' + siteLabel(site) : '🟥 ' + siteLabel(site) + ' [Unavailable]';
+      group.append(new Option(label, site.id));
+    }
+    return group;
+  });
+  if (!groups.length) groups.push(new Option('No sites found', ''));
   const reloadGroup = document.createElement('optgroup');
   reloadGroup.label = 'Missing site?';
-  reloadGroup.append(new Option('Reload sites', updateOption));
-  select.replaceChildren(siteGroup, reloadGroup);
+  reloadGroup.append(new Option('Reload', updateOption));
+  select.replaceChildren(...groups, reloadGroup);
   select.value = selectedSite;
+}
+
+async function showSites(entries) {
+  const previous = selectedSite;
+  const teams = groupSites(entries);
+  sites = new Map(entries.map(site => [site.id, site]));
+  const current = sites.get(previous);
+  if (!current?.available) {
+    const ordered = teams.flatMap(team => team.sites);
+    selectedSite = (ordered.find(site => site.available) || current || ordered[0])?.id ?? '';
+  }
+  renderSiteOptions(teams);
+  picker.hidden = false;
   if (!selectedSite) {
-    clearInterval(reportClock);
+    clearReport();
     request?.abort();
     updateActivity();
-    report.hidden = true;
-    picker.hidden = false;
-    status.textContent = 'No sites with accessible Web Analytics found.';
-  } else if (previous !== selectedSite) {
+    timeframe.disabled = true;
+    siteStatus.textContent = 'No sites found in your Netlify account.';
+  } else if (!current?.available || report.hidden) {
     await loadReport();
   }
 }
@@ -283,12 +320,10 @@ async function refreshSites({ manual = false, background = false } = {}) {
   try {
     const entries = await discoverSites(token, fetch, signal);
     if (signal.aborted || stored(localStorage, authKey)?.token !== token) return;
-    const cachedSites = entries.map(({ id, name, custom_domain, ssl_url, url }) =>
-      ({ id, name, custom_domain, ssl_url, url }));
     localStorage.setItem(siteCacheKey, JSON.stringify({
-      entries: cachedSites, checkedAt: Date.now(), sessionId: auth.sessionId,
+      version: siteCacheVersion, entries, checkedAt: Date.now(), sessionId: auth.sessionId,
     }));
-    await showSites(cachedSites);
+    await showSites(entries);
     return true;
   } catch (error) {
     if (signal.aborted || stored(localStorage, authKey)?.token !== token) return;
@@ -304,10 +339,10 @@ async function refreshSites({ manual = false, background = false } = {}) {
 async function loadSites() {
   status.textContent = '';
   const cache = stored(localStorage, siteCacheKey);
-  const hasCache = cache?.sessionId === auth.sessionId &&
+  const hasCache = cache?.version === siteCacheVersion && cache.sessionId === auth.sessionId &&
     Array.isArray(cache?.entries) && Number.isFinite(cache.checkedAt);
-  const fresh = hasCache && Date.now() - cache.checkedAt < (cache.entries.length ? 7 * 24 * hour : hour);
-  if (fresh) {
+  const ttl = hasCache && cache.entries.some(site => site.available) ? 7 * 24 * hour : hour;
+  if (hasCache && Date.now() - cache.checkedAt < ttl) {
     await showSites(cache.entries);
     return;
   }
