@@ -65,9 +65,10 @@ try {
   await page.locator('#pages').getByText('/beta').waitFor();
   await page.locator('.page-current#analytics').waitFor();
   await page.goBack();
-  const openSettings = async () => {
-    await page.locator('.page-current [href="/settings/"]').click();
-    await page.locator('#settings.page-current').waitFor();
+  const openAbout = async () => {
+    await page.getByRole('link', { name: 'About', exact: true }).click();
+    await page.locator('#about.page-current').waitFor();
+    assert.equal(await page.locator('#about .navbar .title').innerText(), 'About');
   };
   await page.locator('.page-current #sites').waitFor();
   assert.equal(await page.locator('#demo-views').isVisible(), false);
@@ -104,11 +105,11 @@ try {
   assert.equal(await reload.isDisabled(), true);
   assert.equal(await reload.locator('svg').evaluate(icon => icon.getAnimations().length), 0);
   await page.locator('.navbar .back').click();
-  await openSettings();
+  await openAbout();
   await page.reload();
-  await page.locator('#settings.page-current').waitFor();
-  assert.deepEqual(await page.locator('#settings button').allTextContents(), ['Sign out']);
-  await page.locator('#settings .back').click();
+  await page.locator('#about.page-current').waitFor();
+  assert.deepEqual(await page.locator('#about button').allTextContents(), ['Sign out']);
+  await page.locator('#about .back').click();
   await page.locator('.page-current #sites').waitFor();
   const cachedSites = () => page.evaluate(() => localStorage.getItem('netlitics.sites'));
   const beforeReload = await cachedSites();
@@ -129,7 +130,7 @@ try {
   await page.getByText('New site', { exact: true }).waitFor();
   assert.equal(await filter.getAttribute('aria-pressed'), 'true');
   assert.equal(await count.innerText(), '1 site with analytics data');
-  await openSettings();
+  await openAbout();
   await page.locator('#sign-out').click();
   await page.locator('.page-current #sign-in').waitFor();
   assert.equal(await page.locator('#sites').innerText(), '');
@@ -157,12 +158,12 @@ try {
   assert.equal(await page.locator('#signed-out h1').innerText(), 'Netlitics');
   const intro = await page.locator('#signed-out p').innerText();
   await page.locator('#sign-in').click();
-  await openSettings();
-  assert.equal(await page.locator('#settings .about p').innerText(), intro);
+  await openAbout();
+  assert.equal(await page.locator('#about .about p').innerText(), intro);
   await page.reload();
-  await page.locator('#settings.page-current').waitFor();
-  assert.deepEqual(await page.locator('#settings button').allTextContents(), ['Sign out']);
-  await page.locator('#settings .back').click();
+  await page.locator('#about.page-current').waitFor();
+  assert.deepEqual(await page.locator('#about button').allTextContents(), ['Sign out']);
+  await page.locator('#about .back').click();
   await page.locator('.page-current #sites').waitFor();
   await page.getByText('blog.example.com', { exact: true }).click();
   await page.locator('#analytics.page-current').waitFor();
@@ -170,7 +171,7 @@ try {
   await page.locator('#analytics.page-current').waitFor();
   assert.deepEqual(await controls(), detailControls);
   await page.locator('.navbar .back').click();
-  await openSettings();
+  await openAbout();
   await page.locator('#sign-out').click();
   await page.locator('.page-current #sign-in').waitFor();
   assert.equal(await page.locator('#sites').innerText(), '');
@@ -188,6 +189,10 @@ try {
   await page.reload();
   await filter.waitFor();
   assert.equal(new URL(page.url()).hash, '');
+  await page.goto('about:blank');
+  await page.goto('http://localhost:4173/?demo#!/settings/');
+  await page.locator('#about.page-current').waitFor();
+  assert.equal(new URL(page.url()).hash, '#!/about/');
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

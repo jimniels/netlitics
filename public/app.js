@@ -6,8 +6,8 @@ const byId = id => document.getElementById(id);
 const signedOut = byId('signed-out');
 const signIn = byId('sign-in');
 const retry = byId('retry');
-const settings = byId('settings');
-const settingsActions = byId('settings-actions');
+const about = byId('about');
+const aboutActions = byId('about-actions');
 const signOut = byId('sign-out');
 const demoViews = byId('demo-views');
 const reload = byId('reload');
@@ -37,9 +37,9 @@ const saved = reloading && stored(sessionStorage, preferencesKey);
 let days = 1;
 let view;
 let demoView = 'default';
-const about = settings.querySelector('.about');
-signedOut.prepend(...about.cloneNode(true).children);
-for (const page of [detail, settings]) {
+const aboutCard = about.querySelector('.about');
+signedOut.prepend(...aboutCard.cloneNode(true).children);
+for (const page of [detail, about]) {
   page.remove();
   page.hidden = false;
 }
@@ -74,7 +74,7 @@ function updateAccountAction() {
   if (starting) return;
   signedOut.hidden = Boolean(auth);
   demoViews.hidden = !demo || !auth;
-  settingsActions.hidden = !auth;
+  aboutActions.hidden = !auth;
   signIn.hidden = !clientId && !demo;
   retry.hidden = !signIn.hidden;
 }
@@ -153,7 +153,7 @@ function reset(message = '') {
   }
   auth = null;
   siteStatus.textContent = '';
-  if (selectedSite || view?.router.currentRoute.path === '/settings/') view.router.back();
+  if (selectedSite || view?.router.currentRoute.path === '/about/') view.router.back();
   sites.clear();
   selectedSite = '';
   filterSites.setAttribute('aria-pressed', 'false');
@@ -557,8 +557,9 @@ window.addEventListener('storage', event => {
 function initializeView() {
   if (view) return;
   const root = location.pathname + location.search;
+  if (location.hash === '#!/settings/') history.replaceState(null, '', root + '#!/about/');
   const route = location.hash.slice(2);
-  const valid = auth && location.hash.startsWith('#!') && (route === '/settings/' ||
+  const valid = auth && location.hash.startsWith('#!') && (route === '/about/' ||
     [...sites.keys()].some(id => route === '/sites/' + encodeURIComponent(id) + '/'));
   // A shared deep link needs a home entry so the Back button stays inside the app.
   const direct = valid && !history.state?.view_main;
@@ -568,7 +569,7 @@ function initializeView() {
     routes: [
       { path: '/', pageName: 'home' },
       {
-        path: '/settings/', el: settings, keepAlive: true,
+        path: '/about/', el: about, keepAlive: true,
         beforeEnter({ resolve, reject }) {
           if (auth) resolve();
           else reject();
