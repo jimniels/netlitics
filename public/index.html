@@ -17,7 +17,8 @@
   <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <div id="app">
+  <div id="startup" role="status" aria-label="Loading Netlitics"></div>
+  <div id="app" inert>
     <div class="view view-main">
       <div class="page" data-name="home">
         <div class="navbar navbar-large">
@@ -43,7 +44,7 @@
         <div class="page-content">
           <main class="app">
             <p id="site-count" role="status"></p>
-            <p id="status" role="status">Loading sites…</p>
+            <p id="status" role="status"></p>
             <div id="sites"></div>
             <section id="signed-out" class="block block-strong inset about" hidden>
               <button id="sign-in" class="button button-fill button-large button-round" type="button">Sign in with Netlify</button>
@@ -105,7 +106,7 @@
         </div>
         <div class="title">
           <span id="site-title"></span>
-          <time class="subtitle" id="report-updated"></time>
+          <span class="subtitle" id="report-updated" role="status"></span>
         </div>
         <div class="right">
           <button id="reload" type="button" aria-label="Loading" aria-disabled="true" disabled>
@@ -134,6 +135,9 @@
             <h2 class="block-title">Top referrals</h2>
             <div class="list list-strong list-dividers inset"><ul id="sources"></ul></div>
           </section>
+        </div>
+        <div class="list list-strong inset" id="dashboard">
+          <ul><li><a class="list-button external" href="https://app.netlify.com/" target="_blank" rel="noopener noreferrer">View more in Netlify</a></li></ul>
         </div>
       </main>
     </div>

@@ -16,6 +16,7 @@ const refresh = byId('refresh-sites');
 const status = byId('status');
 const siteCount = byId('site-count');
 const detail = byId('analytics');
+const dashboard = byId('dashboard').querySelector('a');
 const filterSites = byId('filter-sites');
 const siteTitle = byId('site-title');
 const siteStatus = byId('site-status');
@@ -30,6 +31,9 @@ const stateKey = 'netlitics.pending';
 const siteCacheKey = 'netlitics.sites';
 const siteCacheVersion = 2;
 const demo = new URLSearchParams(location.search).has('demo');
+const preferencesKey = demo ? 'netlitics.demoView' : 'netlitics.view';
+const reloading = performance.getEntriesByType('navigation')[0]?.type === 'reload';
+const saved = reloading && stored(sessionStorage, preferencesKey);
 let days = 1;
 let view;
 let demoView = 'default';
@@ -55,7 +59,6 @@ let reloadSettle;
 function showUpdateTime() {
   clearInterval(reportClock);
   const updatedAt = Date.now();
-  reportUpdated.dateTime = new Date(updatedAt).toISOString();
   function updateAge() {
     const minutes = Math.max(0, Math.floor((Date.now() - updatedAt) / minute));
     let age = 'just now';
@@ -236,14 +239,14 @@ function renderRows(id, rows, site, referrals = false) {
 function clearReport() {
   clearInterval(reportClock);
   report.hidden = true;
-  reportUpdated.textContent = '';
-  reportUpdated.removeAttribute('datetime');
+  report.removeAttribute('aria-busy');
   pagesList.replaceChildren();
   sourcesList.replaceChildren();
 }
 
 function showUnavailable() {
   clearReport();
+  reportUpdated.textContent = 'Analytics unavailable';
   timeframe.hidden = reload.hidden = true;
   siteStatus.textContent = 'Check that Web Analytics is enabled for this site in Netlify and that you have permission to view it.';
 }
@@ -260,6 +263,9 @@ async function loadReport({ keepReport = false } = {}) {
   }
   timeframe.hidden = reload.hidden = false;
   if (!keepReport) clearReport();
+  clearInterval(reportClock);
+  reportUpdated.textContent = 'Updating…';
+  report.setAttribute('aria-busy', 'true');
   request = new AbortController();
   const { signal } = request;
   updateActivity();
@@ -283,10 +289,15 @@ async function loadReport({ keepReport = false } = {}) {
       return;
     }
     clearReport();
+    reportUpdated.textContent = 'Update failed';
     siteStatus.textContent = error.message;
   } finally {
-    if (request?.signal === signal) request = undefined;
+    if (request?.signal === signal) {
+      request = undefined;
+      report.removeAttribute('aria-busy');
+    }
     updateActivity();
+    finishStartup();
   }
 }
 
@@ -338,7 +349,7 @@ function renderSites() {
   const entries = [...sites.values()].filter(site => !filtered || site.available);
   const count = entries.length;
   const noun = count === 1 ? 'site' : 'sites';
-  const label = filtered ? `${noun} with analytics data available` : `Netlify ${noun}`;
+  const label = filtered ? `${noun} with analytics data` : noun;
   siteCount.textContent = auth ? `${count.toLocaleString()} ${label}` : '';
   for (const team of groupSites(entries)) {
     const heading = document.createElement('h2');
@@ -460,8 +471,7 @@ function sampleReport(site) {
 
 async function start() {
   if (demo) {
-    initializeView();
-    showDemo('default');
+    showDemo(saved?.demoView || 'default');
     return;
   }
   status.textContent = '';
@@ -483,8 +493,7 @@ async function start() {
     }
   }
 
-  initializeView();
-  const response = await fetch('/config.json');
+  const response = await fetch('/config.json', { signal: AbortSignal.timeout(15000) });
   if (!response.ok) throw new Error('Unable to load the local configuration.');
   ({ clientId } = await response.json());
   auth = stored(localStorage, authKey);
@@ -504,17 +513,31 @@ async function start() {
 timeframe.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button || days === Number(button.value)) return;
-  days = Number(button.value);
+  selectTimeframe(Number(button.value));
+  void loadReport({ keepReport: true });
+});
+
+function selectTimeframe(value) {
+  days = value;
   for (const item of timeframe.querySelectorAll('button')) {
-    item.classList.toggle('button-active', item === button);
-    item.setAttribute('aria-pressed', String(item === button));
+    const active = Number(item.value) === days;
+    item.classList.toggle('button-active', active);
+    item.setAttribute('aria-pressed', String(active));
   }
-  void loadReport();
+}
+
+window.addEventListener('pagehide', () => {
+  sessionStorage.setItem(preferencesKey, JSON.stringify({
+    demoView, days, filtered: filterSites.getAttribute('aria-pressed') === 'true',
+  }));
 });
 
 detail.addEventListener('page:beforein', () => {
   selectedSite = view.router.currentRoute.params.id;
-  siteTitle.textContent = siteLabel(sites.get(selectedSite));
+  const site = sites.get(selectedSite);
+  siteTitle.textContent = siteLabel(site);
+  dashboard.href = demo ? 'https://app.netlify.com/'
+    : 'https://app.netlify.com/projects/' + encodeURIComponent(site.name || site.id) + '/overview';
   detail.querySelector('.page-content').scrollTop = 0;
   void loadReport();
 });
@@ -531,6 +554,13 @@ window.addEventListener('storage', event => {
 
 function initializeView() {
   if (view) return;
+  const root = location.pathname + location.search;
+  const route = location.hash.slice(2);
+  const valid = auth && location.hash.startsWith('#!') && (route === '/settings/' ||
+    [...sites.keys()].some(id => route === '/sites/' + encodeURIComponent(id) + '/'));
+  // A shared deep link needs a home entry so the Back button stays inside the app.
+  const direct = valid && !history.state?.view_main;
+  if (location.hash && (!valid || direct)) history.replaceState(null, '', root);
   const app = new Framework7({
     el: '#app', theme: 'ios', darkMode: 'auto',
     routes: [
@@ -553,18 +583,26 @@ function initializeView() {
   });
   const motion = matchMedia('(prefers-reduced-motion: no-preference)');
   view = app.views.create('.view-main', {
-    url: '/', browserHistory: true, browserHistoryOnLoad: false,
-    browserHistoryRoot: location.pathname + location.search,
+    init: false, url: '/', browserHistory: true, browserHistoryStoreHistory: false,
+    browserHistoryRoot: root,
     transition: 'subtle',
     iosSwipeBackAnimateShadow: false,
     iosSwipeBackAnimateOpacity: false,
     animate: motion.matches,
     browserHistoryAnimate: motion.matches,
   });
+  view.init();
+  if (direct) view.router.navigate(route, { animate: false });
   motion.addEventListener('change', ({ matches }) => {
     view.params.animate = matches;
     view.params.browserHistoryAnimate = matches;
   });
+}
+
+function finishStartup() {
+  if (byId('startup').hidden) return;
+  byId('startup').hidden = true;
+  byId('app').inert = false;
 }
 
 async function initialize() {
@@ -577,7 +615,16 @@ async function initialize() {
   } finally {
     starting = false;
     updateAccountAction();
+    if (auth && saved) {
+      if ([1, 7, 30].includes(saved.days)) selectTimeframe(saved.days);
+      if (saved.filtered && sites.size) {
+        filterSites.setAttribute('aria-pressed', 'true');
+        renderSites();
+      }
+    }
+    initializeView();
     updateActivity();
+    if (!request) finishStartup();
   }
 }
 

@@ -10,6 +10,7 @@ try {
     if (message.type() === 'error') errors.push(message.text());
   });
   await page.addInitScript(() => {
+    if (location.origin !== 'http://localhost:4173') return;
     localStorage.setItem('netlitics.auth', JSON.stringify({ token: 'mock', expiresAt: null, sessionId: 'test' }));
   });
   await page.route('https://www.google.com/s2/favicons?*', route => {
@@ -21,7 +22,9 @@ try {
   await page.route('https://api.netlify.com/**', route => route.fulfill({
     json: [{ id: 'a', name: 'Alpha', ssl_url: 'https://alpha.example.com/' }, { id: 'b', name: 'Beta' }],
   }));
-  await page.route('https://analytics.services.netlify.com/**', route => {
+  let holdReport;
+  await page.route('https://analytics.services.netlify.com/**', async route => {
+    if (holdReport) await holdReport;
     const url = new URL(route.request().url());
     const days = (url.searchParams.get('to') - url.searchParams.get('from')) / 86400000;
     const resource = url.pathname.includes('/a/') ? '/alpha' : '/beta';
@@ -38,7 +41,23 @@ try {
   await page.locator('#pages').getByText('/alpha').waitFor();
   await page.locator('#analytics.page-current').waitFor();
   const detailControls = await controls();
+  assert.equal(await page.locator('#dashboard a').getAttribute('href'), 'https://app.netlify.com/projects/Alpha/overview');
+  let release;
+  holdReport = new Promise(resolve => { release = resolve; });
   await page.getByText('7 days').click();
+  assert.equal(await page.locator('#report-updated').innerText(), 'Updating…');
+  assert.equal(await page.locator('#report').isVisible(), true);
+  release();
+  await page.locator('#pages').getByText('7', { exact: true }).waitFor();
+  holdReport = new Promise(resolve => { release = resolve; });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.locator('#analytics.page-current').waitFor({ state: 'attached' });
+  assert.equal(await page.locator('#startup').isVisible(), true);
+  assert.equal(await page.locator('#app').evaluate(el => getComputedStyle(el).opacity), '0');
+  release();
+  await page.locator('#startup').waitFor({ state: 'hidden' });
+  assert.equal(await page.locator('#report-updated').innerText(), 'Updated just now');
+  assert.equal(await page.locator('#timeframe .button-active').innerText(), '7 days');
   await page.locator('#pages').getByText('7', { exact: true }).waitFor();
   await page.locator('.navbar .back').click();
   await page.locator('.page-current #sites').getByText('Beta').click();
@@ -64,12 +83,14 @@ try {
   const filter = page.getByRole('button', { name: 'Show only sites with analytics' });
   const titles = page.locator('#sites .item-title');
   await filter.waitFor();
-  assert.equal(await count.innerText(), '4 Netlify sites');
+  assert.equal(await count.innerText(), '4 sites');
   assert.equal(await filter.getAttribute('aria-pressed'), 'false');
   assert.deepEqual(await titles.allTextContents(), ['Alpha', 'Beta', 'Delta', 'Gamma']);
   assert.equal(await page.locator('#sites .item-after').count(), 2);
   await filter.click();
-  assert.equal(await count.innerText(), '2 sites with analytics data available');
+  await page.reload();
+  await filter.waitFor();
+  assert.equal(await count.innerText(), '2 sites with analytics data');
   assert.equal(await filter.getAttribute('aria-pressed'), 'true');
   assert.deepEqual(await titles.allTextContents(), ['Alpha', 'Beta']);
   assert.deepEqual(await page.locator('#sites h2').allTextContents(), ['Sites']);
@@ -78,6 +99,8 @@ try {
   await page.locator('.page-current #site-status').waitFor();
   await page.locator('.navbar .back').click();
   await openSettings();
+  await page.reload();
+  await page.locator('#settings.page-current').waitFor();
   await page.locator('#refresh-sites').click();
   await page.locator('.page-current #sites').waitFor();
   assert.deepEqual(await titles.allTextContents(), ['Alpha', 'Beta']);
@@ -90,18 +113,19 @@ try {
   assert.deepEqual(await controls(), homeControls);
   const preview = async name => page.locator('[data-view="' + name + '"]').click();
   await preview('empty');
-  assert.equal(await count.innerText(), '0 Netlify sites');
+  assert.equal(await count.innerText(), '0 sites');
   assert.equal(await titles.count(), 0);
   await preview('one');
-  assert.equal(await count.innerText(), '1 Netlify site');
+  assert.equal(await count.innerText(), '1 site');
   assert.equal(await titles.count(), 1);
   await filter.click();
-  assert.equal(await count.innerText(), '1 site with analytics data available');
+  assert.equal(await count.innerText(), '1 site with analytics data');
   await preview('unavailable');
   await filter.click();
-  assert.equal(await count.innerText(), '0 sites with analytics data available');
+  assert.equal(await count.innerText(), '0 sites with analytics data');
   await preview('signed-out');
   assert.equal(await count.isVisible(), false);
+  await page.reload();
   await page.locator('#sign-in').waitFor();
   assert.equal(await page.locator('#demo-views').isVisible(), false);
   assert.equal(await page.locator('#signed-out h1').innerText(), 'Netlitics');
@@ -109,9 +133,13 @@ try {
   await page.locator('#sign-in').click();
   await openSettings();
   assert.equal(await page.locator('#settings .about p').innerText(), intro);
+  await page.reload();
+  await page.locator('#settings.page-current').waitFor();
   await page.locator('#refresh-sites').click();
   await page.locator('.page-current #sites').waitFor();
   await page.getByText('blog.example.com', { exact: true }).click();
+  await page.locator('#analytics.page-current').waitFor();
+  await page.reload();
   await page.locator('#analytics.page-current').waitFor();
   assert.deepEqual(await controls(), detailControls);
   await page.locator('.navbar .back').click();
@@ -123,6 +151,16 @@ try {
   await page.getByText('Sign in with Netlify').click();
   await filter.waitFor();
   assert.deepEqual(await controls(), homeControls);
+  await page.goto('about:blank');
+  await page.goto('http://localhost:4173/?demo#!/sites/2/');
+  await page.locator('#analytics.page-current').waitFor();
+  assert.equal(await page.locator('#site-title').innerText(), 'example.com');
+  await page.locator('.navbar .back').click();
+  await page.locator('.page-current #sites').waitFor();
+  await page.goto('http://localhost:4173/?demo#!/sites/missing/');
+  await page.reload();
+  await filter.waitFor();
+  assert.equal(new URL(page.url()).hash, '');
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

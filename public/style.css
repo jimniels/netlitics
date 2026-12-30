@@ -1,6 +1,28 @@
 /* Match the document behind Safari's toolbars to the Framework7 page. */
 html, body { background-color: var(--f7-page-bg-color, light-dark(#efeff4, #000)); }
 
+#startup {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+#startup::before {
+  content: '';
+  width: 24px;
+  height: 24px;
+  border: 3px solid rgb(128 128 128 / 25%);
+  border-top-color: #888;
+  border-radius: 50%;
+  animation: activity-spin .8s linear infinite;
+}
+#app[inert] { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  #startup::before { animation: none; }
+}
+#report[aria-busy="true"] { opacity: .55; }
+#site-status:empty + #report[hidden] + #dashboard { visibility: hidden; }
+
 [hidden], .navbar :is(.left, .right):has(> button[hidden]:only-child) { display: none !important; }
 .app, .navbar-inner { max-width: 38rem; margin: auto; }
 .navbar {
