@@ -1,13 +1,19 @@
 # Netlitics development
 
-A dependency-free local Netlify Web Analytics prototype. The site picker checks every page of sites available to the signed-in user and only shows sites with accessible Web Analytics. The report adapts the existing analytics-blog-digest rankings for the last 24 hours, 7 days, or 30 days, including ten top pages and sources with at least three hits.
+A Framework7 prototype for Netlify Web Analytics. The home screen groups sites by team and marks sites with inaccessible analytics as unavailable. The report adapts the existing analytics-blog-digest rankings for the last 24 hours, 7 days, or 30 days, including ten top pages and sources with at least three hits.
+
+[View the app state diagram](states.svg)
 
 ## Run locally
 
-1. Use Node.js 22 or newer.
+1. Use Node.js 22 or newer and run `npm ci`.
 2. In [Netlify user settings → OAuth applications](https://app.netlify.com/user/applications), register an application with the exact redirect URI `http://localhost:4173/`. The hostname and trailing slash must match. See [Netlify's OAuth example](https://developers.netlify.com/guides/generating-personal-access-tokens-with-netlify-oauth/).
 3. Copy `.env.example` to `.env` and set `NETLIFY_CLIENT_ID` to the application's client ID. The browser's implicit flow only needs this public ID.
-4. Run `npm start`, open [Netlitics](http://localhost:4173/), and choose **Sign in to Netlify**. Run `npm test` for mocked callback and API tests.
+4. Run `npm start`, open [Netlitics](http://localhost:4173/), and choose **Sign in to Netlify**. Open [the sample preview](http://localhost:4173/?demo) to explore without signing in. Run `npm test` for mocked callback and API tests. With Chrome installed and the local server running, `npm run test:browser` tests navigation against mocked Netlify responses.
+
+The **Demo views** list appears only in the sample preview. Switch between multiple teams, one site, all sites unavailable, no sites, and signed out. Demo sign-in and sign-out only change the in-memory preview.
+
+To preview sample data on a phone connected to the same Wi-Fi, run `PREVIEW_IP=$(ipconfig getifaddr en0) npm start` on macOS (if Wi-Fi uses en0). Open the printed Wi-Fi URL. Sign-in remains on localhost.
 
 ## Deploy to Netlify
 
@@ -17,7 +23,7 @@ A dependency-free local Netlify Web Analytics prototype. The site picker checks 
 
 ## Prototype limits
 
-- The site picker caches verified sites in the browser for seven days, or one hour for an empty list. On the first load after expiry, it checks again before showing the dashboard and falls back to the previous list if the check fails and the session is still valid. **Reload sites** clears the saved list and checks immediately. Analytics reports are fetched fresh, and signing out clears the site cache.
+- The home screen caches site availability in the browser for seven days if any site has accessible analytics, or one hour if none do. On the first load after expiry, it checks again before showing the dashboard and falls back to the previous list if the check fails and the session is still valid. **Settings → Clear cache & refresh** clears the saved list and checks immediately. Analytics reports are fetched fresh, and signing out clears the site cache.
 
 - A random, single-use OAuth state lives in session storage for up to 15 minutes. The callback clears the URL fragment and stores the bearer token in local storage. Sign-out clears the local session. Revoke the application's grant from Netlify if you also want to invalidate access there.
 - Local storage makes the token accessible to scripts on this origin. Serve this prototype from a dedicated local origin. For a shared deployment, consider an authorization-code flow with server-side token storage.
