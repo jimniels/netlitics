@@ -13,7 +13,6 @@ const demoViews = byId('demo-views');
 const reload = byId('reload');
 const reloadSites = byId('reload-sites');
 reloadSites.append(reload.firstElementChild.cloneNode(true));
-const refresh = byId('refresh-sites');
 const status = byId('status');
 const siteCount = byId('site-count');
 const detail = byId('analytics');
@@ -101,7 +100,6 @@ signOut.addEventListener('click', () => {
 function updateActivity() {
   const checkingSites = Boolean(siteRequest && !siteRequest.signal.aborted);
   const updatingReport = Boolean(request && !request.signal.aborted);
-  refresh.disabled = starting || checkingSites;
   retry.disabled = starting;
   list.inert = starting || checkingSites;
   updateReload(reloadSites, checkingSites, starting || !auth);
@@ -133,10 +131,6 @@ function updateReload(button, loading, unavailable) {
 reloadSites.addEventListener('click', () => {
   if (demo) updateReload(reloadSites, true, false);
   void refreshSites();
-});
-refresh.addEventListener('click', () => {
-  view.router.back();
-  void refreshSites({ manual: true });
 });
 reload.addEventListener('click', () => loadReport({ keepReport: true }));
 
@@ -413,7 +407,7 @@ if (demo) {
   });
 }
 
-async function refreshSites({ manual = false, background = false } = {}) {
+async function refreshSites({ background = false } = {}) {
   if (!signedIn()) return;
   if (demo) {
     const samples = ['blog.example.com', 'example.com', 'shop.example.com', 'docs.example.org'].map((name, i) => ({
@@ -427,7 +421,6 @@ async function refreshSites({ manual = false, background = false } = {}) {
     updateActivity();
     return true;
   }
-  if (manual) localStorage.removeItem(siteCacheKey);
   siteRequest?.abort();
   siteRequest = new AbortController();
   const { signal } = siteRequest;

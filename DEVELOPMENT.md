@@ -23,7 +23,7 @@ To preview sample data on a phone connected to the same Wi-Fi, run `PREVIEW_IP=$
 
 ## Prototype limits
 
-- The home screen caches site availability in the browser for seven days if any site has accessible analytics, or one hour if none do. On the first load after expiry, it checks again before showing the dashboard and falls back to the previous list if the check fails and the session is still valid. **Settings → Clear cache & refresh** clears the saved list and checks immediately. Analytics reports are fetched fresh, and signing out clears the site cache.
+- The home screen caches site availability in the browser for seven days if any site has accessible analytics, or one hour if none do. On the first load after expiry, it checks again before showing the dashboard and falls back to the previous list if the check fails and the session is still valid. **Reload sites** on the home screen checks immediately and replaces the saved list only after a successful check. Analytics reports are fetched fresh, and signing out clears the site cache.
 
 - A random, single-use OAuth state lives in session storage for up to 15 minutes. The callback clears the URL fragment and stores the bearer token in local storage. Sign-out clears the local session. Revoke the application's grant from Netlify if you also want to invalidate access there.
 - Local storage makes the token accessible to scripts on this origin. Serve this prototype from a dedicated local origin. For a shared deployment, consider an authorization-code flow with server-side token storage.

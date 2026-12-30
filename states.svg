@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1330" viewBox="0 0 1000 1330" role="img" aria-labelledby="title desc">
 <title id="title">Netlitics app states</title>
-<desc id="desc">Sign in, check the site cache, list sites by team, filter unavailable sites and open an analytics report. Open Settings to clear the cache and refresh. Sign out clears the session.</desc>
+<desc id="desc">Sign in, check the site cache, list sites by team, filter unavailable sites and open an analytics report. Reload sites from the home screen. Sign out clears the session.</desc>
 <style>
 text { font-family: -apple-system, BlinkMacSystemFont, Arial, sans-serif; fill: #182a42; text-anchor: middle; font-size: 16px }
 .heading { text-anchor: start; font-size: 34px; font-weight: 700; letter-spacing: -1px }
@@ -43,7 +43,7 @@ text { font-family: -apple-system, BlinkMacSystemFont, Arial, sans-serif; fill: 
 <text x="342" y="311" class="label">Miss</text>
 <rect x="678.0" y="284" width="276" height="88" rx="15" fill="#fff3df" stroke="#e7bb78"/>
 <text x="816" y="313" class="name">Discovery error</text>
-<text x="816" y="336" class="note">Retry from Settings</text>
+<text x="816" y="336" class="note">Retry from Home</text>
 <text x="816" y="357" class="note">if no saved list is usable</text>
 <path class="line" d="M638 328H676"/>
 <text x="658" y="311" class="label">Error</text>
@@ -86,9 +86,9 @@ text { font-family: -apple-system, BlinkMacSystemFont, Arial, sans-serif; fill: 
 <path class="line" d="M678 776H640"/>
 <text x="657" y="796" class="label">Off</text>
 <rect x="46.0" y="710" width="276" height="88" rx="15" fill="#fff" stroke="#c8d3e1"/>
-<text x="184" y="739" class="name">Settings</text>
-<text x="184" y="762" class="note">Clear cache &amp; refresh</text>
-<text x="184" y="783" class="note">checks all sites again.</text>
+<text x="184" y="739" class="name">Reload sites</text>
+<text x="184" y="762" class="note">Check all sites and update</text>
+<text x="184" y="783" class="note">the cache on success.</text>
 <path class="line" d="M816 798V842H640"/>
 <text x="758" y="833" class="label">None available</text>
 <rect x="362.0" y="817" width="276" height="88" rx="15" fill="#fff" stroke="#c8d3e1"/>

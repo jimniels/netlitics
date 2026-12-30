@@ -107,8 +107,19 @@ try {
   await openSettings();
   await page.reload();
   await page.locator('#settings.page-current').waitFor();
-  await page.locator('#refresh-sites').click();
+  assert.deepEqual(await page.locator('#settings button').allTextContents(), ['Sign out']);
+  await page.locator('#settings .back').click();
   await page.locator('.page-current #sites').waitFor();
+  const cachedSites = () => page.evaluate(() => localStorage.getItem('netlitics.sites'));
+  const beforeReload = await cachedSites();
+  await page.route('https://api.netlify.com/**', route => route.fulfill({ json: {} }), { times: 1 });
+  await page.locator('#reload-sites').click();
+  await page.locator('#status:not(:empty)').waitFor();
+  await page.locator('#reload-sites:enabled').waitFor();
+  assert.equal(await cachedSites(), beforeReload);
+  assert.equal(await titles.count(), 4);
+  await page.locator('#reload-sites').click();
+  await page.locator('#reload-sites:enabled').waitFor();
   assert.deepEqual(await titles.allTextContents(), ['Alpha', 'Beta']);
   await page.route('https://api.netlify.com/**', route => route.fulfill({
     json: [{ id: 'new', name: 'New site' }],
@@ -150,7 +161,8 @@ try {
   assert.equal(await page.locator('#settings .about p').innerText(), intro);
   await page.reload();
   await page.locator('#settings.page-current').waitFor();
-  await page.locator('#refresh-sites').click();
+  assert.deepEqual(await page.locator('#settings button').allTextContents(), ['Sign out']);
+  await page.locator('#settings .back').click();
   await page.locator('.page-current #sites').waitFor();
   await page.getByText('blog.example.com', { exact: true }).click();
   await page.locator('#analytics.page-current').waitFor();
