@@ -123,14 +123,14 @@ button.list-button, #demo-views button {
 .search-icon::before { width: .55rem; height: .55rem; top: .48rem; left: .48rem; border: 2px solid; border-radius: 50%; }
 .search-icon::after { width: .38rem; height: 2px; top: 1.24rem; left: 1.13rem; background: currentColor; transform: rotate(45deg); }
 #filter-sites[aria-pressed="true"] { color: var(--f7-color-blue); }
-#filter-sites, #reload { display: grid; place-items: center; width: 44px; padding: 0; }
+#filter-sites, .navbar .reload { display: grid; place-items: center; width: 44px; padding: 0; }
 .reload-icon { transform-box: view-box; transform-origin: center; }
-#reload[aria-disabled="true"] { cursor: default; pointer-events: none; opacity: 1; }
-#reload[aria-disabled="true"] .reload-icon { opacity: .55; animation: activity-spin .85s linear infinite; }
+.navbar .reload:disabled { cursor: default; opacity: .35; }
+.navbar .reload[aria-busy="true"] { opacity: .6; }
+.reload[aria-busy="true"] .reload-icon { animation: activity-spin .85s linear infinite; }
 @keyframes activity-spin { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) {
-  #reload[aria-disabled="true"] { opacity: .6; }
-  #reload[aria-disabled="true"] .reload-icon { animation: none; }
+  .reload[aria-busy="true"] .reload-icon { animation: none; }
 }
 
 .site-icon {

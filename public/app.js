@@ -11,7 +11,8 @@ const settingsActions = byId('settings-actions');
 const signOut = byId('sign-out');
 const demoViews = byId('demo-views');
 const reload = byId('reload');
-const reloadIcon = reload.firstElementChild;
+const reloadSites = byId('reload-sites');
+reloadSites.append(reload.firstElementChild.cloneNode(true));
 const refresh = byId('refresh-sites');
 const status = byId('status');
 const siteCount = byId('site-count');
@@ -54,7 +55,6 @@ let selectedSite = '';
 let starting = true;
 let clientId;
 let reportClock;
-let reloadSettle;
 
 function showUpdateTime() {
   clearInterval(reportClock);
@@ -99,33 +99,41 @@ signOut.addEventListener('click', () => {
 });
 
 function updateActivity() {
-  const loading = starting || Boolean(request && !request.signal.aborted) ||
-    Boolean(siteRequest && !siteRequest.signal.aborted);
-  refresh.disabled = loading;
-  retry.disabled = loading;
-  list.inert = loading && !selectedSite;
-  if (loading === reload.disabled) return;
+  const checkingSites = Boolean(siteRequest && !siteRequest.signal.aborted);
+  const updatingReport = Boolean(request && !request.signal.aborted);
+  refresh.disabled = starting || checkingSites;
+  retry.disabled = starting;
+  list.inert = starting || checkingSites;
+  updateReload(reloadSites, checkingSites, starting || !auth);
+  updateReload(reload, updatingReport, !sites.get(selectedSite)?.available);
+}
 
+function updateReload(button, loading, unavailable) {
+  button.disabled = loading || unavailable;
+  if (loading === (button.getAttribute('aria-busy') === 'true') && !unavailable) return;
+  const reloadIcon = button.firstElementChild;
   const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!loading && motion) {
+  if (!loading && motion && !unavailable) {
     const { transform, opacity } = getComputedStyle(reloadIcon);
     const matrix = new DOMMatrixReadOnly(transform === 'none' ? undefined : transform);
     const angle = (Math.atan2(matrix.b, matrix.a) * 180 / Math.PI + 360) % 360;
     const turnDuration = (1 - angle / 360) * 850;
     const duration = turnDuration + 140;
-    reloadSettle = reloadIcon.animate([
+    reloadIcon.animate([
       { transform: `rotate(${angle}deg)`, opacity },
       { transform: 'rotate(360deg)', opacity, offset: turnDuration / duration },
       { transform: 'rotate(360deg)', opacity: 1 },
     ], { duration });
-  } else if (loading) {
-    reloadSettle?.cancel();
+  } else {
+    for (const animation of reloadIcon.getAnimations()) animation.cancel();
   }
-  reload.setAttribute('aria-label', loading ? 'Loading' : 'Refresh analytics');
-  reload.setAttribute('aria-disabled', String(loading));
-  reload.disabled = loading;
+  button.setAttribute('aria-busy', String(loading));
 }
 
+reloadSites.addEventListener('click', () => {
+  if (demo) updateReload(reloadSites, true, false);
+  void refreshSites();
+});
 refresh.addEventListener('click', () => {
   view.router.back();
   void refreshSites({ manual: true });
@@ -247,7 +255,7 @@ function clearReport() {
 function showUnavailable() {
   clearReport();
   reportUpdated.textContent = 'Analytics unavailable';
-  timeframe.hidden = reload.hidden = true;
+  timeframe.hidden = true;
   siteStatus.textContent = 'Check that Web Analytics is enabled for this site in Netlify and that you have permission to view it.';
 }
 
@@ -261,7 +269,7 @@ async function loadReport({ keepReport = false } = {}) {
     updateActivity();
     return;
   }
-  timeframe.hidden = reload.hidden = false;
+  timeframe.hidden = false;
   if (!keepReport) clearReport();
   clearInterval(reportClock);
   reportUpdated.textContent = 'Updating…';
@@ -344,7 +352,7 @@ function siteRow(site) {
 
 function renderSites() {
   const filtered = filterSites.getAttribute('aria-pressed') === 'true';
-  byId('filter-control').hidden = !sites.size;
+  filterSites.hidden = !sites.size;
   list.replaceChildren();
   const entries = [...sites.values()].filter(site => !filtered || site.available);
   const count = entries.length;
@@ -416,6 +424,7 @@ async function refreshSites({ manual = false, background = false } = {}) {
     else if (demoView === 'one') showSites(samples.slice(0, 1));
     else if (demoView === 'unavailable') showSites(samples.filter(site => !site.available));
     else showSites(samples);
+    updateActivity();
     return true;
   }
   if (manual) localStorage.removeItem(siteCacheKey);
@@ -424,7 +433,7 @@ async function refreshSites({ manual = false, background = false } = {}) {
   const { signal } = siteRequest;
   updateActivity();
   const token = auth.token;
-  status.textContent = 'Loading sites…';
+  status.textContent = sites.size ? '' : 'Loading sites…';
   try {
     const entries = await discoverSites(token, fetch, signal);
     if (signal.aborted || stored(localStorage, authKey)?.token !== token) return;
@@ -537,7 +546,7 @@ detail.addEventListener('page:beforein', () => {
   const site = sites.get(selectedSite);
   siteTitle.textContent = siteLabel(site);
   dashboard.href = demo ? 'https://app.netlify.com/'
-    : 'https://app.netlify.com/projects/' + encodeURIComponent(site.name || site.id) + '/overview';
+    : 'https://app.netlify.com/projects/' + encodeURIComponent(site.id) + '/analytics-and-metrics/analytics';
   detail.querySelector('.page-content').scrollTop = 0;
   void loadReport();
 });

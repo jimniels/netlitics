@@ -33,10 +33,11 @@
               </a>
             </div>
             <div class="title">Netlitics</div>
-            <div class="right" id="filter-control" hidden>
-              <button id="filter-sites" type="button" aria-label="Show only sites with analytics" aria-pressed="false" aria-controls="sites" title="Show only sites with analytics">
+            <div class="right">
+              <button hidden id="filter-sites" type="button" aria-label="Show only sites with analytics" aria-pressed="false" aria-controls="sites" title="Show only sites with analytics">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h20M6 12h12M10 18h4"/></svg>
               </button>
+              <button id="reload-sites" class="reload" type="button" aria-label="Reload sites" title="Reload sites" disabled></button>
             </div>
             <div class="title-large"><div class="title-large-text">Netlitics</div></div>
           </div>
@@ -109,7 +110,7 @@
           <span class="subtitle" id="report-updated" role="status"></span>
         </div>
         <div class="right">
-          <button id="reload" type="button" aria-label="Loading" aria-disabled="true" disabled>
+          <button id="reload" class="reload" type="button" aria-label="Refresh analytics" disabled>
             <svg xmlns="http://www.w3.org/2000/svg" class="reload-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"/>
             </svg>
@@ -137,7 +138,7 @@
           </section>
         </div>
         <div class="list list-strong inset" id="dashboard">
-          <ul><li><a class="list-button external" href="https://app.netlify.com/" target="_blank" rel="noopener noreferrer">View more in Netlify</a></li></ul>
+          <ul><li><a class="list-button external" href="https://app.netlify.com/" target="_blank" rel="noopener noreferrer">View analytics in Netlify <span aria-hidden="true">↗&#xfe0e;</span></a></li></ul>
         </div>
       </main>
     </div>

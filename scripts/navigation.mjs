@@ -41,7 +41,8 @@ try {
   await page.locator('#pages').getByText('/alpha').waitFor();
   await page.locator('#analytics.page-current').waitFor();
   const detailControls = await controls();
-  assert.equal(await page.locator('#dashboard a').getAttribute('href'), 'https://app.netlify.com/projects/Alpha/overview');
+  const analyticsLink = page.getByRole('link', { name: 'View analytics in Netlify' });
+  assert.equal(await analyticsLink.getAttribute('href'), 'https://app.netlify.com/projects/a/analytics-and-metrics/analytics');
   let release;
   holdReport = new Promise(resolve => { release = resolve; });
   await page.getByText('7 days').click();
@@ -97,6 +98,11 @@ try {
   await filter.click();
   await page.getByText('Gamma', { exact: true }).click();
   await page.locator('.page-current #site-status').waitFor();
+  const reload = page.locator('#reload');
+  assert.equal(await analyticsLink.getAttribute('href'), 'https://app.netlify.com/projects/c/analytics-and-metrics/analytics');
+  assert.equal(await reload.isVisible(), true);
+  assert.equal(await reload.isDisabled(), true);
+  assert.equal(await reload.locator('svg').evaluate(icon => icon.getAnimations().length), 0);
   await page.locator('.navbar .back').click();
   await openSettings();
   await page.reload();
@@ -104,6 +110,14 @@ try {
   await page.locator('#refresh-sites').click();
   await page.locator('.page-current #sites').waitFor();
   assert.deepEqual(await titles.allTextContents(), ['Alpha', 'Beta']);
+  await page.route('https://api.netlify.com/**', route => route.fulfill({
+    json: [{ id: 'new', name: 'New site' }],
+  }), { times: 1 });
+  await filter.click();
+  await page.getByRole('button', { name: 'Reload sites' }).click();
+  await page.getByText('New site', { exact: true }).waitFor();
+  assert.equal(await filter.getAttribute('aria-pressed'), 'true');
+  assert.equal(await count.innerText(), '1 site with analytics data');
   await openSettings();
   await page.locator('#sign-out').click();
   await page.locator('.page-current #sign-in').waitFor();
@@ -114,6 +128,7 @@ try {
   const preview = async name => page.locator('[data-view="' + name + '"]').click();
   await preview('empty');
   assert.equal(await count.innerText(), '0 sites');
+  assert.equal(await page.locator('#reload-sites').isEnabled(), true);
   assert.equal(await titles.count(), 0);
   await preview('one');
   assert.equal(await count.innerText(), '1 site');
