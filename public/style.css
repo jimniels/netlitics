@@ -25,6 +25,13 @@ html, body { background-color: var(--f7-page-bg-color, light-dark(#efeff4, #000)
 
 [hidden], .navbar :is(.left, .right):has(> button[hidden]:only-child) { display: none !important; }
 .app, .navbar-inner { max-width: 38rem; margin: auto; }
+/* Keep the controls below the iOS status bar blur. Framework7 uses this
+   inset for both the navbar and the space reserved for it in the page. */
+@media (display-mode: standalone) {
+  .page:has(> .navbar):not(:has(#signed-out:not([hidden]))) {
+    --f7-safe-area-top: calc(env(safe-area-inset-top, 0px) + min(12px, env(safe-area-inset-top, 0px)));
+  }
+}
 .navbar {
   --f7-glass-shadow: inset 0 0 0 1px rgb(255 255 255 / 55%), 0 1px 6px rgb(0 0 0 / 8%);
 }
