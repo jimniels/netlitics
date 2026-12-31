@@ -2,64 +2,145 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#efeff4">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
   <title>Netlitics</title>
   <link rel="icon" href="/favicon.ico" sizes="32x32">
   <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
   <link rel="manifest" href="/site.webmanifest">
+  <link rel="stylesheet" href="/framework7-bundle.min.css">
+  <script defer src="/framework7-bundle.min.js"></script>
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
 </head>
 <body>
-  <div class="app">
-    <header>
-      <h1>Netlitics</h1>
-      <div class="header-actions">
-        <div class="activity">
-          <button id="reload" type="button" aria-label="Loading" aria-disabled="true" disabled>
-            <svg xmlns="http://www.w3.org/2000/svg" class="reload-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5">
+  <div id="startup" role="status" aria-label="Loading Netlitics"></div>
+  <div id="app" inert>
+    <div class="view view-main">
+      <div class="page" data-name="home">
+        <div class="navbar">
+          <div class="navbar-bg"></div>
+          <div class="navbar-inner">
+            <div class="left">
+              <a class="link icon-only" href="/about/" aria-label="About" title="About">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9.5"/>
+                  <circle cx="12" cy="7.5" r="1.1" fill="currentColor" stroke="none"/>
+                  <path d="M10.75 11H12v5.5m-1.5 0h3"/>
+                </svg>
+              </a>
+            </div>
+            <div class="title">Netlitics</div>
+            <div class="right">
+              <button hidden id="filter-sites" type="button" aria-label="Show only sites with analytics" aria-pressed="false" aria-controls="sites" title="Show only sites with analytics">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h20M6 12h12M10 18h4"/></svg>
+              </button>
+              <button id="reload-sites" class="reload" type="button" aria-label="Reload sites" title="Reload sites" disabled></button>
+            </div>
+          </div>
+        </div>
+        <div class="page-content">
+          <main class="app">
+            <p id="site-count" role="status"></p>
+            <p id="status" role="status"></p>
+            <div id="sites"></div>
+            <section id="signed-out" class="block block-strong inset about" hidden>
+              <button id="sign-in" class="button button-fill button-large button-round" type="button">Sign in with Netlify</button>
+              <button id="retry" class="button button-fill button-large button-round" type="button" hidden>Retry</button>
+            </section>
+            <section id="demo-views" hidden>
+              <h2 class="block-title">Demo views</h2>
+              <div class="list list-strong list-dividers inset">
+                <ul>
+                  <li><button type="button" data-view="default">Multiple teams</button></li>
+                  <li><button type="button" data-view="one">One site</button></li>
+                  <li><button type="button" data-view="unavailable">All sites unavailable</button></li>
+                  <li><button type="button" data-view="empty">No sites</button></li>
+                  <li><button type="button" data-view="signed-out">Signed out</button></li>
+                </ul>
+              </div>
+            </section>
+          </main>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="page" data-name="about" id="about" hidden>
+    <div class="navbar">
+      <div class="navbar-bg"></div>
+      <div class="navbar-inner">
+        <div class="left">
+          <a class="link back icon-only" href="#" aria-label="Back to sites">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg>
+          </a>
+        </div>
+        <div class="title">About</div>
+      </div>
+    </div>
+    <div class="page-content">
+      <main class="app">
+        <section class="block block-strong inset about">
+          <img src="/icon-192.png" width="60" height="60" alt="">
+          <h1>Netlitics</h1>
+          <p>See your most visited pages and where visitors come from. Netlitics works with any site that has Netlify Web Analytics enabled. <a class="external" href="https://github.com/jimniels/netlitics" target="_blank" rel="noopener noreferrer">Learn more…</a></p>
+        </section>
+        <div id="about-actions" class="list list-strong inset" hidden>
+          <ul>
+            <li><button id="sign-out" class="list-button" type="button">Sign out</button></li>
+          </ul>
+        </div>
+      </main>
+    </div>
+  </div>
+  <div class="page" data-name="analytics" id="analytics" hidden>
+    <div class="navbar">
+      <div class="navbar-bg"></div>
+      <div class="navbar-inner">
+        <div class="left">
+          <a class="link back icon-only" href="#" aria-label="Back to sites">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg>
+          </a>
+        </div>
+        <div class="title">
+          <span id="site-title"></span>
+          <span class="subtitle" id="report-updated" role="status"></span>
+        </div>
+        <div class="right">
+          <button id="reload" class="reload" type="button" aria-label="Refresh analytics" disabled>
+            <svg xmlns="http://www.w3.org/2000/svg" class="reload-icon" viewBox="0 0 24 24" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99"/>
             </svg>
           </button>
         </div>
       </div>
-    </header>
-    <main id="main-content" hidden>
-      <div>
-        <p id="status" role="status"></p>
-        <div id="picker" class="filters" hidden>
-          <label class="filter">
-            <select id="sites" aria-label="Site"></select>
-          </label>
-          <label class="filter">
-            <select id="timeframe" aria-label="Timeframe">
-              <option value="1">24h</option>
-              <option value="7">1w</option>
-              <option value="30">30d</option>
-            </select>
-          </label>
+    </div>
+    <div class="page-content">
+      <main class="app">
+        <div class="segmented segmented-strong segmented-round" id="timeframe" role="group" aria-label="Timeframe">
+          <button class="button button-active" value="1" aria-pressed="true">24 hours</button>
+          <button class="button" value="7" aria-pressed="false">7 days</button>
+          <button class="button" value="30" aria-pressed="false">30 days</button>
+          <span class="segmented-highlight"></span>
         </div>
         <p id="site-status" role="status"></p>
         <div id="report" hidden>
-          <p id="window">Data from <span id="report-range"></span> (updated: <time id="report-updated"></time>)</p>
-          <section><h2>Top pages</h2><ul id="pages"></ul></section>
-          <section><h2>Top referrals</h2><ul id="sources"></ul></section>
+          <section>
+            <h2 class="block-title">Top pages</h2>
+            <div class="list list-strong list-dividers inset"><ul id="pages"></ul></div>
+          </section>
+          <section>
+            <h2 class="block-title">Top referrals</h2>
+            <div class="list list-strong list-dividers inset"><ul id="sources"></ul></div>
+          </section>
         </div>
-      </div>
-    </main>
-    <footer>
-      <ul class="footer-actions">
-        <li>
-          <button id="footer-account" class="row-main" type="button" disabled>
-            <span id="account-label">Sign in with Netlify</span>
-            <span class="chevron" aria-hidden="true"></span>
-          </button>
-        </li>
-      </ul>
-      <p class="footer-about">Netlitics is an easy way to check your most visited pages and where visitors come from. It works with any site that has Netlify Web Analytics enabled. <a href="https://github.com/jimniels/netlitics" target="_blank" rel="noopener noreferrer">Learn more or browse the source code on GitHub</a>.</p>
-    </footer>
+        <div class="list list-strong inset" id="dashboard">
+          <ul><li><a class="list-button external" href="https://app.netlify.com/" target="_blank" rel="noopener noreferrer">View analytics in Netlify <span aria-hidden="true">↗&#xfe0e;</span></a></li></ul>
+        </div>
+      </main>
+    </div>
   </div>
 </body>
 </html>

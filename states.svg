@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1330" viewBox="0 0 1000 1330" role="img" aria-labelledby="title desc">
+<title id="title">Netlitics app states</title>
+<desc id="desc">Sign in, check the site cache, list sites by team, filter unavailable sites and open an analytics report. Reload sites from the home screen. Sign out clears the session.</desc>
+<style>
+text { font-family: -apple-system, BlinkMacSystemFont, Arial, sans-serif; fill: #182a42; text-anchor: middle; font-size: 16px }
+.heading { text-anchor: start; font-size: 34px; font-weight: 700; letter-spacing: -1px }
+.section { text-anchor: start; font-size: 15px; font-weight: 700; letter-spacing: 1.6px; fill: #155ab4 }
+.name { font-size: 19px; font-weight: 650 }
+.note { fill: #495e75 }
+.label { font-size: 15px; fill: #425b78; font-weight: 500 }
+.line { fill: none; stroke: #72889f; stroke-width: 1.7; stroke-linejoin: round; marker-end: url(#arrow) }
+</style>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#72889f"/></marker></defs>
+<rect width="1000" height="1330" fill="#f6f8fc" rx="24"/>
+<text x="46" y="57" class="heading">Netlitics app states</text>
+<text x="46" y="103" class="section">01   SESSION AND SITE DISCOVERY</text>
+<rect x="46.0" y="128" width="276" height="88" rx="15" fill="#fff" stroke="#c8d3e1"/>
+<text x="184" y="165" class="name">Open or refresh</text>
+<text x="184" y="190" class="note">Check the saved session</text>
+<rect x="362.0" y="128" width="276" height="88" rx="15" fill="#fff" stroke="#c8d3e1"/>
+<text x="500" y="165" class="name">Signed out</text>
+<text x="500" y="190" class="note">Sign in with Netlify</text>
+<rect x="678.0" y="128" width="276" height="88" rx="15" fill="#fff" stroke="#c8d3e1"/>
+<text x="816" y="165" class="name">Authorizing</text>
+<text x="816" y="190" class="note">Netlify asks for access</text>
+<path class="line" d="M322 172H360"/>
+<text x="342" y="155" class="label">None</text>
+<path class="line" d="M638 172H676"/>
+<path class="line" d="M816 128V100H500V126"/>
+<text x="658" y="91" class="label">Denied or invalid</text>
+<rect x="46.0" y="284" width="276" height="88" rx="15" fill="#e5efff" stroke="#8cb6ef"/>
+<text x="184" y="321" class="name">Signed in</text>
+<text x="184" y="346" class="note">Check this session’s site list</text>
+<path class="line" d="M184 216V282"/>
+<text x="247" y="254" class="label">Valid session</text>
+<path class="line" d="M816 216V242H304V282"/>
+<text x="525" y="234" class="label">Approved</text>
+<rect x="362.0" y="284" width="276" height="88" rx="15" fill="#e5efff" stroke="#8cb6ef"/>
+<text x="500" y="313" class="name">Discover sites</text>
+<text x="500" y="336" class="note">Fetch all sites and check</text>
+<text x="500" y="357" class="note">analytics access for each</text>
+<path class="line" d="M322 328H360"/>
+<text x="342" y="311" class="label">Miss</text>
+<rect x="678.0" y="284" width="276" height="88" rx="15" fill="#fff3df" stroke="#e7bb78"/>
+<text x="816" y="313" class="name">Discovery error</text>
+<text x="816" y="336" class="note">Retry from Home</text>
+<text x="816" y="357" class="note">if no saved list is usable</text>
+<path class="line" d="M638 328H676"/>
+<text x="658" y="311" class="label">Error</text>
+<path class="line" d="M184 372V434H360"/>
+<text x="247" y="425" class="label">Fresh cache</text>
+<path class="line" d="M500 372V391"/>
+<rect x="362.0" y="393" width="276" height="88" rx="15" fill="#e2f6ef" stroke="#83cbb5"/>
+<text x="500" y="430" class="name">Site list ready</text>
+<text x="500" y="455" class="note">Fresh, saved or fallback list</text>
+<text x="808" y="411" class="note">Cache lasts 7 days if any site</text>
+<text x="808" y="435" class="note">has analytics, 1 hour otherwise.</text>
+<text x="808" y="457" class="note">Expired lists can serve as fallback.</text>
+<text x="46" y="523" class="section">02   HOME</text>
+<path class="line" d="M500 481V537H184V563"/>
+<path class="line" d="M500 481V563"/>
+<path class="line" d="M500 537H816V563"/>
+<rect x="46.0" y="565" width="276" height="88" rx="15" fill="#fff" stroke="#c8d3e1"/>
+<text x="184" y="594" class="name">0 sites</text>
+<text x="184" y="617" class="note">No sites found</text>
+<text x="184" y="638" class="note">Filter hidden</text>
+<rect x="362.0" y="565" width="276" height="88" rx="15" fill="#fff" stroke="#c8d3e1"/>
+<text x="500" y="594" class="name">1 site</text>
+<text x="500" y="617" class="note">One team heading</text>
+<text x="500" y="638" class="note">Tap the site to open it</text>
+<rect x="678.0" y="565" width="276" height="88" rx="15" fill="#fff" stroke="#c8d3e1"/>
+<text x="816" y="594" class="name">2+ sites</text>
+<text x="816" y="617" class="note">One or more team headings</text>
+<text x="816" y="638" class="note">Available sites first per team</text>
+<path class="line" d="M500 653V708"/>
+<path class="line" d="M816 653V680H600V708"/>
+<rect x="362.0" y="710" width="276" height="88" rx="15" fill="#e5efff" stroke="#8cb6ef"/>
+<text x="500" y="747" class="name">All sites</text>
+<text x="500" y="772" class="note">Filter off by default</text>
+<rect x="678.0" y="710" width="276" height="88" rx="15" fill="#e5efff" stroke="#8cb6ef"/>
+<text x="816" y="739" class="name">Available only</text>
+<text x="816" y="762" class="note">Hide unavailable sites</text>
+<text x="816" y="783" class="note">and empty teams</text>
+<path class="line" d="M638 740H676"/>
+<text x="657" y="730" class="label">On</text>
+<path class="line" d="M678 776H640"/>
+<text x="657" y="796" class="label">Off</text>
+<rect x="46.0" y="710" width="276" height="88" rx="15" fill="#fff" stroke="#c8d3e1"/>
+<text x="184" y="739" class="name">Reload sites</text>
+<text x="184" y="762" class="note">Check all sites and update</text>
+<text x="184" y="783" class="note">the cache on success.</text>
+<path class="line" d="M816 798V842H640"/>
+<text x="758" y="833" class="label">None available</text>
+<rect x="362.0" y="817" width="276" height="88" rx="15" fill="#fff" stroke="#c8d3e1"/>
+<text x="500" y="854" class="name">Filtered list empty</text>
+<text x="500" y="879" class="note">Turn off filter to see all sites</text>
+<text x="191" y="853" class="note">Sign out clears the session</text>
+<text x="191" y="875" class="note">and the saved site list.</text>
+<text x="46" y="954" class="section">03   SITE DETAILS</text>
+<rect x="46.0" y="982" width="276" height="88" rx="15" fill="#fff3df" stroke="#e7bb78"/>
+<text x="184" y="1011" class="name">Unavailable site</text>
+<text x="184" y="1034" class="note">Show access guidance</text>
+<text x="184" y="1055" class="note">No report controls</text>
+<rect x="362.0" y="982" width="276" height="88" rx="15" fill="#fff" stroke="#c8d3e1"/>
+<text x="500" y="1019" class="name">Open a site</text>
+<text x="500" y="1044" class="note">Select from either list</text>
+<rect x="678.0" y="982" width="276" height="88" rx="15" fill="#e5efff" stroke="#8cb6ef"/>
+<text x="816" y="1019" class="name">Loading analytics</text>
+<text x="816" y="1044" class="note">Fetch pages and referrals</text>
+<path class="line" d="M362 1026H324"/>
+<path class="line" d="M638 1026H676"/>
+<path class="line" d="M816 1070V1110H184V1143"/>
+<text x="319" y="1099" class="label">Access lost</text>
+<path class="line" d="M816 1110H500V1143"/>
+<text x="552" y="1134" class="label">Success</text>
+<path class="line" d="M816 1070V1143"/>
+<text x="866" y="1134" class="label">Error</text>
+<rect x="46.0" y="1145" width="276" height="88" rx="15" fill="#fff3df" stroke="#e7bb78"/>
+<text x="184" y="1174" class="name">Access changed</text>
+<text x="184" y="1197" class="note">Mark site unavailable</text>
+<text x="184" y="1218" class="note">Clear saved site list</text>
+<rect x="362.0" y="1145" width="276" height="88" rx="15" fill="#e2f6ef" stroke="#83cbb5"/>
+<text x="500" y="1174" class="name">Report ready</text>
+<text x="500" y="1197" class="note">Rankings or “No results”</text>
+<text x="500" y="1218" class="note">24 hours, 7 days or 30 days</text>
+<rect x="678.0" y="1145" width="276" height="88" rx="15" fill="#fff3df" stroke="#e7bb78"/>
+<text x="816" y="1174" class="name">Report error</text>
+<text x="816" y="1197" class="note">Show the error and retry</text>
+<text x="816" y="1218" class="note">with the refresh button</text>
+<text x="500" y="1273" class="note">Refresh or change the timeframe to load analytics again. Back returns to the filtered or unfiltered list.</text>
+<text x="500" y="1301" class="note">An expired session or a rejected Sites API session returns you to sign-in.</text>
+</svg>

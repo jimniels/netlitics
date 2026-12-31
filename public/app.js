@@ -3,24 +3,46 @@ import {
 } from './netlify.js';
 
 const byId = id => document.getElementById(id);
-const footerAccount = byId('footer-account');
-const accountLabel = byId('account-label');
+const signedOut = byId('signed-out');
+const signIn = byId('sign-in');
+const retry = byId('retry');
+const about = byId('about');
+const aboutActions = byId('about-actions');
+const signOut = byId('sign-out');
+const demoViews = byId('demo-views');
 const reload = byId('reload');
-const reloadIcon = reload.firstElementChild;
-const mainContent = byId('main-content');
+const reloadSites = byId('reload-sites');
+reloadSites.append(reload.firstElementChild.cloneNode(true));
 const status = byId('status');
-const picker = byId('picker');
+const siteCount = byId('site-count');
+const detail = byId('analytics');
+const dashboard = byId('dashboard').querySelector('a');
+const filterSites = byId('filter-sites');
+const siteTitle = byId('site-title');
 const siteStatus = byId('site-status');
-const select = byId('sites');
+const list = byId('sites');
 const timeframe = byId('timeframe');
 const report = byId('report');
-const reportRange = byId('report-range');
+const pagesList = byId('pages');
+const sourcesList = byId('sources');
 const reportUpdated = byId('report-updated');
 const authKey = 'netlitics.auth';
 const stateKey = 'netlitics.pending';
 const siteCacheKey = 'netlitics.sites';
 const siteCacheVersion = 2;
-const updateOption = 'action:update-sites';
+const demo = new URLSearchParams(location.search).has('demo');
+const preferencesKey = demo ? 'netlitics.demoView' : 'netlitics.view';
+const reloading = performance.getEntriesByType('navigation')[0]?.type === 'reload';
+const saved = reloading && stored(sessionStorage, preferencesKey);
+let days = 1;
+let view;
+let demoView = 'default';
+const aboutCard = about.querySelector('.about');
+signedOut.prepend(...aboutCard.cloneNode(true).children);
+for (const page of [detail, about]) {
+  page.remove();
+  page.hidden = false;
+}
 const minute = 60_000;
 const hour = 60 * minute;
 const redirectUri = location.origin + '/';
@@ -32,21 +54,17 @@ let selectedSite = '';
 let starting = true;
 let clientId;
 let reportClock;
-let reloadSettle;
 
-function showReportWindow(from, to) {
+function showUpdateTime() {
   clearInterval(reportClock);
-  const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-  reportRange.textContent = date.formatRange(new Date(from), new Date(to));
   const updatedAt = Date.now();
-  reportUpdated.dateTime = new Date(updatedAt).toISOString();
   function updateAge() {
     const minutes = Math.max(0, Math.floor((Date.now() - updatedAt) / minute));
     let age = 'just now';
     if (minutes >= 1440) age = Math.floor(minutes / 1440) + 'd ago';
     else if (minutes >= 60) age = Math.floor(minutes / 60) + 'h ago';
     else if (minutes > 0) age = minutes + 'm ago';
-    reportUpdated.textContent = age;
+    reportUpdated.textContent = 'Updated ' + age;
   }
   updateAge();
   reportClock = setInterval(updateAge, minute);
@@ -54,14 +72,16 @@ function showReportWindow(from, to) {
 
 function updateAccountAction() {
   if (starting) return;
-  accountLabel.textContent = auth ? 'Sign out' : 'Sign in with Netlify';
-  footerAccount.classList.toggle('sign-out', Boolean(auth));
-  footerAccount.disabled = !auth && !clientId;
+  signedOut.hidden = Boolean(auth);
+  demoViews.hidden = !demo || !auth;
+  aboutActions.hidden = !auth;
+  signIn.hidden = !clientId && !demo;
+  retry.hidden = !signIn.hidden;
 }
 
-function handleAccountAction() {
-  if (auth) {
-    reset();
+signIn.addEventListener('click', () => {
+  if (demo) {
+    showDemo('default');
   } else if (clientId) {
     const state = crypto.randomUUID();
     sessionStorage.setItem(stateKey, JSON.stringify({ state, startedAt: Date.now() }));
@@ -69,40 +89,50 @@ function handleAccountAction() {
     updateActivity();
     location.assign(authorizationUrl(clientId, redirectUri, state));
   }
-}
+});
 
-footerAccount.addEventListener('click', handleAccountAction);
+retry.addEventListener('click', initialize);
+signOut.addEventListener('click', () => {
+  if (demo) showDemo('signed-out');
+  else reset();
+});
 
 function updateActivity() {
-  const loading = starting || Boolean(request && !request.signal.aborted) ||
-    Boolean(siteRequest && !siteRequest.signal.aborted);
-  if (loading === reload.disabled) return;
+  const checkingSites = Boolean(siteRequest && !siteRequest.signal.aborted);
+  const updatingReport = Boolean(request && !request.signal.aborted);
+  retry.disabled = starting;
+  list.inert = starting || checkingSites;
+  updateReload(reloadSites, checkingSites, starting || !auth);
+  updateReload(reload, updatingReport, !sites.get(selectedSite)?.available);
+}
 
+function updateReload(button, loading, unavailable) {
+  button.disabled = loading || unavailable;
+  if (loading === (button.getAttribute('aria-busy') === 'true') && !unavailable) return;
+  const reloadIcon = button.firstElementChild;
   const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!loading && motion) {
+  if (!loading && motion && !unavailable) {
     const { transform, opacity } = getComputedStyle(reloadIcon);
     const matrix = new DOMMatrixReadOnly(transform === 'none' ? undefined : transform);
     const angle = (Math.atan2(matrix.b, matrix.a) * 180 / Math.PI + 360) % 360;
     const turnDuration = (1 - angle / 360) * 850;
     const duration = turnDuration + 140;
-    reloadSettle = reloadIcon.animate([
+    reloadIcon.animate([
       { transform: `rotate(${angle}deg)`, opacity },
       { transform: 'rotate(360deg)', opacity, offset: turnDuration / duration },
       { transform: 'rotate(360deg)', opacity: 1 },
     ], { duration });
-  } else if (loading) {
-    reloadSettle?.cancel();
+  } else {
+    for (const animation of reloadIcon.getAnimations()) animation.cancel();
   }
-  reload.setAttribute('aria-label', loading ? 'Loading' : 'Refresh analytics');
-  reload.setAttribute('aria-disabled', String(loading));
-  reload.disabled = loading;
+  button.setAttribute('aria-busy', String(loading));
 }
 
-reload.addEventListener('click', () => {
-  if (!auth) void initialize();
-  else if (sites.get(select.value)?.available) void loadReport({ keepReport: true });
-  else void refreshSites({ manual: true });
+reloadSites.addEventListener('click', () => {
+  if (demo) updateReload(reloadSites, true, false);
+  void refreshSites();
 });
+reload.addEventListener('click', () => loadReport({ keepReport: true }));
 
 function stored(storage, key) {
   try {
@@ -116,33 +146,28 @@ function reset(message = '') {
   clearReport();
   request?.abort();
   siteRequest?.abort();
-  updateActivity();
-  localStorage.removeItem(authKey);
-  localStorage.removeItem(siteCacheKey);
-  sessionStorage.removeItem(stateKey);
+  if (!demo) {
+    localStorage.removeItem(authKey);
+    localStorage.removeItem(siteCacheKey);
+    sessionStorage.removeItem(stateKey);
+  }
   auth = null;
   siteStatus.textContent = '';
-  picker.hidden = true;
+  if (selectedSite || view?.router.currentRoute.path === '/about/') view.router.back();
   sites.clear();
   selectedSite = '';
-  select.replaceChildren();
+  filterSites.setAttribute('aria-pressed', 'false');
+  renderSites();
+  updateActivity();
   updateAccountAction();
   status.textContent = message;
 }
 
 function signedIn() {
+  if (demo) return Boolean(auth);
   if (auth?.token && (auth.expiresAt === null || auth.expiresAt > Date.now())) return true;
   reset(auth ? 'Your Netlify session expired. Sign in again.' : undefined);
   return false;
-}
-
-function handleError(error, signal) {
-  if (signal.aborted) return;
-  if (error.status === 401) {
-    reset('Netlify rejected this session. Sign in again.');
-    return;
-  }
-  status.textContent = error.message;
 }
 
 function webUrl(value) {
@@ -161,13 +186,17 @@ function icon(className) {
   return element;
 }
 
+function siteUrl(site) {
+  return webUrl(site.custom_domain && 'https://' + site.custom_domain)
+    || webUrl(site.ssl_url) || webUrl(site.url);
+}
+
 function renderRows(id, rows, site, referrals = false) {
   const list = byId(id);
-  const website = webUrl(site.custom_domain && 'https://' + site.custom_domain)
-    || webUrl(site.ssl_url) || webUrl(site.url);
+  const website = siteUrl(site);
   list.replaceChildren();
   if (!rows.length) {
-    list.append(Object.assign(document.createElement('li'), { className: 'empty', textContent: 'No results' }));
+    list.append(Object.assign(document.createElement('li'), { className: 'item-content text-color-gray', textContent: 'No results' }));
   }
   for (const { resource, count } of rows) {
     const url = referrals
@@ -177,24 +206,26 @@ function renderRows(id, rows, site, referrals = false) {
     const label = referrals && canLink ? url.hostname : resource;
     const row = document.createElement('li');
     const primary = document.createElement(canLink ? 'a' : 'div');
-    primary.className = 'row-main';
+    primary.className = canLink ? 'item-link item-content external' : 'item-content';
     if (canLink) {
       primary.href = referrals ? url.origin : url.href;
       primary.target = '_blank';
       primary.rel = 'noopener noreferrer';
     }
-    primary.append(
-      Object.assign(document.createElement('span'), { className: 'row-label', textContent: label, title: label }),
-      Object.assign(document.createElement('span'), { className: 'row-count', textContent: count.toLocaleString() }),
+    const inner = document.createElement('div');
+    inner.className = 'item-inner';
+    inner.append(
+      Object.assign(document.createElement('span'), { className: 'item-title', textContent: label, title: label }),
+      Object.assign(document.createElement('span'), { className: 'item-after', textContent: count.toLocaleString() }),
     );
-    if (canLink) primary.append(icon('chevron'));
+    primary.append(inner);
     if (referrals && canLink && website) {
       // Revisit Marginalia's backlink search with the query
       // `site:${url.hostname} links:${website.hostname}`.
       const searchUrl = new URL('https://www.google.com/search');
       searchUrl.search = new URLSearchParams({ q: website.hostname, as_sitesearch: url.hostname });
       const search = document.createElement('a');
-      search.className = 'search-action';
+      search.className = 'search-action external';
       search.href = searchUrl.href;
       search.target = '_blank';
       search.rel = 'noopener noreferrer';
@@ -210,127 +241,205 @@ function renderRows(id, rows, site, referrals = false) {
 function clearReport() {
   clearInterval(reportClock);
   report.hidden = true;
-  reportRange.textContent = reportUpdated.textContent = '';
-  reportUpdated.removeAttribute('datetime');
-  byId('pages').replaceChildren();
-  byId('sources').replaceChildren();
+  report.removeAttribute('aria-busy');
+  pagesList.replaceChildren();
+  sourcesList.replaceChildren();
 }
 
 function showUnavailable() {
   clearReport();
-  timeframe.disabled = true;
+  reportUpdated.textContent = 'Analytics unavailable';
+  timeframe.hidden = true;
   siteStatus.textContent = 'Check that Web Analytics is enabled for this site in Netlify and that you have permission to view it.';
 }
 
 async function loadReport({ keepReport = false } = {}) {
   request?.abort();
   if (!signedIn()) return;
-  status.textContent = '';
   siteStatus.textContent = '';
-  const site = sites.get(select.value);
+  const site = sites.get(selectedSite);
   if (!site?.available) {
     showUnavailable();
     updateActivity();
     return;
   }
-  timeframe.disabled = false;
+  timeframe.hidden = false;
   if (!keepReport) clearReport();
+  clearInterval(reportClock);
+  reportUpdated.textContent = 'Updating…';
+  report.setAttribute('aria-busy', 'true');
   request = new AbortController();
   const { signal } = request;
   updateActivity();
   try {
-    const { from, to, pages, sources } = await rankings(
-      site.id, auth.token, signal, fetch, Date.now(), Number(timeframe.value),
+    const { pages, sources } = demo ? sampleReport(site) : await rankings(
+      site.id, auth.token, signal, fetch, Date.now(), days,
     );
     if (signal.aborted) return;
     renderRows('pages', pages, site);
     renderRows('sources', sources, site, true);
-    showReportWindow(from, to);
-    picker.hidden = report.hidden = false;
-    status.textContent = '';
+    showUpdateTime();
+    report.hidden = false;
   } catch (error) {
     if (signal.aborted) return;
     if (analyticsUnavailable(error)) {
       // Access may have changed since the last site check.
       site.available = false;
       localStorage.removeItem(siteCacheKey);
-      renderSiteOptions(groupSites(sites.values()));
+      renderSites();
       showUnavailable();
       return;
     }
     clearReport();
-    handleError(error, signal);
+    reportUpdated.textContent = 'Update failed';
+    siteStatus.textContent = error.message;
   } finally {
-    if (request?.signal === signal) request = undefined;
-    updateActivity();
-  }
-}
-
-function renderSiteOptions(teams) {
-  const groups = teams.map(team => {
-    const group = document.createElement('optgroup');
-    group.label = team.label;
-    for (const site of team.sites) {
-      const label = site.available ? '🟢 ' + siteLabel(site) : '🟥 ' + siteLabel(site) + ' [Unavailable]';
-      group.append(new Option(label, site.id));
+    if (request?.signal === signal) {
+      request = undefined;
+      report.removeAttribute('aria-busy');
     }
-    return group;
-  });
-  if (!groups.length) groups.push(new Option('No sites found', ''));
-  const reloadGroup = document.createElement('optgroup');
-  reloadGroup.label = 'Missing site?';
-  reloadGroup.append(new Option('Reload', updateOption));
-  select.replaceChildren(...groups, reloadGroup);
-  select.value = selectedSite;
-}
-
-async function showSites(entries) {
-  const previous = selectedSite;
-  const teams = groupSites(entries);
-  sites = new Map(entries.map(site => [site.id, site]));
-  const current = sites.get(previous);
-  if (!current?.available) {
-    const ordered = teams.flatMap(team => team.sites);
-    selectedSite = (ordered.find(site => site.available) || current || ordered[0])?.id ?? '';
-  }
-  renderSiteOptions(teams);
-  picker.hidden = false;
-  if (!selectedSite) {
-    clearReport();
-    request?.abort();
     updateActivity();
-    timeframe.disabled = true;
-    siteStatus.textContent = 'No sites found in your Netlify account.';
-  } else if (!current?.available || report.hidden) {
-    await loadReport();
+    finishStartup();
   }
 }
 
-async function refreshSites({ manual = false, background = false } = {}) {
+function favicon(site) {
+  const badge = icon('site-icon');
+  const fallback = () => { badge.textContent = siteLabel(site).slice(0, 1).toUpperCase(); };
+  const hostname = siteUrl(site)?.hostname || (site.name && site.name + '.netlify.app');
+  if (!hostname) {
+    fallback();
+    return badge;
+  }
+  const image = new Image(24, 24);
+  image.alt = '';
+  image.loading = 'lazy';
+  image.referrerPolicy = 'no-referrer';
+  image.addEventListener('error', fallback, { once: true });
+  image.src = 'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(hostname) + '&sz=64';
+  badge.append(image);
+  return badge;
+}
+
+function siteRow(site) {
+  const row = document.createElement('li');
+  const content = document.createElement('a');
+  content.className = 'item-link item-content';
+  content.href = '/sites/' + encodeURIComponent(site.id) + '/';
+  content.append(favicon(site));
+  const inner = document.createElement('div');
+  inner.className = 'item-inner';
+  const title = document.createElement('div');
+  title.className = 'item-title';
+  title.textContent = siteLabel(site);
+  inner.append(title);
+  if (!site.available) {
+    const note = document.createElement('span');
+    note.className = 'item-after';
+    note.textContent = 'Unavailable';
+    inner.append(note);
+  }
+  content.append(inner);
+  row.append(content);
+  return row;
+}
+
+function renderSites() {
+  const filtered = filterSites.getAttribute('aria-pressed') === 'true';
+  filterSites.hidden = !sites.size;
+  list.replaceChildren();
+  const entries = [...sites.values()].filter(site => !filtered || site.available);
+  const count = entries.length;
+  const noun = count === 1 ? 'site' : 'sites';
+  const label = filtered ? `${noun} with analytics data` : noun;
+  siteCount.textContent = auth ? `${count.toLocaleString()} ${label}` : '';
+  for (const team of groupSites(entries)) {
+    const heading = document.createElement('h2');
+    heading.className = 'block-title';
+    heading.textContent = team.label;
+    const group = document.createElement('div');
+    group.className = 'list list-strong list-dividers inset';
+    const ul = document.createElement('ul');
+    ul.append(...team.sites.map(siteRow));
+    group.append(ul);
+    list.append(heading, group);
+  }
+  if (sites.size && !entries.length) {
+    const empty = document.createElement('p');
+    empty.className = 'block';
+    empty.textContent = 'Turn off the filter to see all sites.';
+    list.append(empty);
+  }
+}
+
+filterSites.addEventListener('click', () => {
+  const active = filterSites.getAttribute('aria-pressed') === 'true';
+  filterSites.setAttribute('aria-pressed', String(!active));
+  renderSites();
+});
+
+function showSites(entries) {
+  sites = new Map(entries.map(site => [site.id, site]));
+  renderSites();
+  status.textContent = '';
+}
+
+function showDemo(name) {
+  demoView = name;
+  for (const button of demoViews.querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', String(button.dataset.view === name));
+  }
+  filterSites.setAttribute('aria-pressed', 'false');
+  if (name === 'signed-out') {
+    reset();
+  } else {
+    auth = {}; // In-memory demo session with no Netlify credentials.
+    void refreshSites();
+    updateAccountAction();
+  }
+  demoViews.closest('.page-content').scrollTop = 0;
+}
+
+if (demo) {
+  demoViews.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (button) showDemo(button.dataset.view);
+  });
+}
+
+async function refreshSites({ background = false } = {}) {
   if (!signedIn()) return;
-  if (manual) localStorage.removeItem(siteCacheKey);
+  if (demo) {
+    const samples = ['blog.example.com', 'example.com', 'shop.example.com', 'docs.example.org'].map((name, i) => ({
+      id: String(i + 1), custom_domain: name, teamId: i < 3 ? '1' : '2',
+      teamName: i < 3 ? 'Personal' : 'Studio', available: i !== 2,
+    }));
+    if (demoView === 'empty') showSites([]);
+    else if (demoView === 'one') showSites(samples.slice(0, 1));
+    else if (demoView === 'unavailable') showSites(samples.filter(site => !site.available));
+    else showSites(samples);
+    updateActivity();
+    return true;
+  }
   siteRequest?.abort();
   siteRequest = new AbortController();
   const { signal } = siteRequest;
   updateActivity();
   const token = auth.token;
-  const reloadSites = select.querySelector('option[value="' + updateOption + '"]');
-  if (reloadSites) reloadSites.disabled = true;
-  siteStatus.textContent = '';
+  status.textContent = sites.size ? '' : 'Loading sites…';
   try {
     const entries = await discoverSites(token, fetch, signal);
     if (signal.aborted || stored(localStorage, authKey)?.token !== token) return;
     localStorage.setItem(siteCacheKey, JSON.stringify({
       version: siteCacheVersion, entries, checkedAt: Date.now(), sessionId: auth.sessionId,
     }));
-    await showSites(entries);
+    showSites(entries);
     return true;
   } catch (error) {
     if (signal.aborted || stored(localStorage, authKey)?.token !== token) return;
     if (error.status === 401) reset('Netlify rejected this session. Sign in again.');
-    else if (!background) siteStatus.textContent = error.message;
+    else if (!background) status.textContent = error.message;
   } finally {
-    if (reloadSites) reloadSites.disabled = false;
     if (siteRequest?.signal === signal) siteRequest = undefined;
     updateActivity();
   }
@@ -343,16 +452,31 @@ async function loadSites() {
     Array.isArray(cache?.entries) && Number.isFinite(cache.checkedAt);
   const ttl = hasCache && cache.entries.some(site => site.available) ? 7 * 24 * hour : hour;
   if (hasCache && Date.now() - cache.checkedAt < ttl) {
-    await showSites(cache.entries);
+    showSites(cache.entries);
     return;
   }
   const refreshed = await refreshSites({ background: hasCache });
   if (!refreshed && hasCache && auth?.sessionId === cache.sessionId) {
-    await showSites(cache.entries);
+    showSites(cache.entries);
   }
 }
 
+function sampleReport(site) {
+  const rows = (resources, count) => resources.map((resource, index) => ({
+    resource, count: Math.round(count * days * Number(site.id) / (index + 1)),
+  }));
+  return {
+    pages: rows(['/', '/about/', '/archive/', '/feed.xml', '/notes/', '/projects/', '/photos/', '/links/', '/contact/', '/now/'], 312),
+    sources: rows(['google.com', 'news.ycombinator.com', 'github.com'], 94),
+  };
+}
+
 async function start() {
+  if (demo) {
+    showDemo(saved?.demoView || 'default');
+    return;
+  }
+  status.textContent = '';
   const fragment = new URLSearchParams(location.hash.slice(1));
   const query = new URLSearchParams(location.search);
   const callback = location.hash ? fragment : query;
@@ -371,7 +495,7 @@ async function start() {
     }
   }
 
-  const response = await fetch('/config.json');
+  const response = await fetch('/config.json', { signal: AbortSignal.timeout(15000) });
   if (!response.ok) throw new Error('Unable to load the local configuration.');
   ({ clientId } = await response.json());
   auth = stored(localStorage, authKey);
@@ -388,19 +512,101 @@ async function start() {
   }
 }
 
-select.addEventListener('change', () => {
-  if (select.value === updateOption) {
-    select.value = selectedSite;
-    void refreshSites({ manual: true });
-    return;
+timeframe.addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button || days === Number(button.value)) return;
+  selectTimeframe(Number(button.value));
+  void loadReport({ keepReport: true });
+});
+
+function selectTimeframe(value) {
+  days = value;
+  for (const item of timeframe.querySelectorAll('button')) {
+    const active = Number(item.value) === days;
+    item.classList.toggle('button-active', active);
+    item.setAttribute('aria-pressed', String(active));
   }
-  selectedSite = select.value;
+}
+
+window.addEventListener('pagehide', () => {
+  sessionStorage.setItem(preferencesKey, JSON.stringify({
+    demoView, days, filtered: filterSites.getAttribute('aria-pressed') === 'true',
+  }));
+});
+
+detail.addEventListener('page:beforein', () => {
+  selectedSite = view.router.currentRoute.params.id;
+  const site = sites.get(selectedSite);
+  siteTitle.textContent = siteLabel(site);
+  dashboard.href = demo ? 'https://app.netlify.com/'
+    : 'https://app.netlify.com/projects/' + encodeURIComponent(site.id) + '/analytics-and-metrics/analytics';
+  detail.querySelector('.page-content').scrollTop = 0;
   void loadReport();
 });
-timeframe.addEventListener('change', () => void loadReport());
-window.addEventListener('storage', event => {
-  if (event.key === authKey) location.reload();
+detail.addEventListener('page:afterout', () => {
+  request?.abort();
+  clearReport();
+  selectedSite = '';
+  updateActivity();
 });
+
+window.addEventListener('storage', event => {
+  if (!demo && event.key === authKey) location.reload();
+});
+
+function initializeView() {
+  if (view) return;
+  const root = location.pathname + location.search;
+  if (location.hash === '#!/settings/') history.replaceState(null, '', root + '#!/about/');
+  const route = location.hash.slice(2);
+  const valid = auth && location.hash.startsWith('#!') && (route === '/about/' ||
+    [...sites.keys()].some(id => route === '/sites/' + encodeURIComponent(id) + '/'));
+  // A shared deep link needs a home entry so the Back button stays inside the app.
+  const direct = valid && !history.state?.view_main;
+  if (location.hash && (!valid || direct)) history.replaceState(null, '', root);
+  const app = new Framework7({
+    el: '#app', theme: 'ios', darkMode: 'auto',
+    routes: [
+      { path: '/', pageName: 'home' },
+      {
+        path: '/about/', el: about, keepAlive: true,
+        beforeEnter({ resolve, reject }) {
+          if (auth) resolve();
+          else reject();
+        },
+      },
+      {
+        path: '/sites/:id/', el: detail, keepAlive: true,
+        beforeEnter({ to, resolve, reject }) {
+          if (sites.has(to.params.id) && signedIn()) resolve();
+          else reject();
+        },
+      },
+    ],
+  });
+  const motion = matchMedia('(prefers-reduced-motion: no-preference)');
+  view = app.views.create('.view-main', {
+    init: false, url: '/', browserHistory: true, browserHistoryStoreHistory: false,
+    browserHistoryRoot: root,
+    transition: 'subtle',
+    iosSwipeBackAnimateShadow: false,
+    iosSwipeBackAnimateOpacity: false,
+    animate: motion.matches,
+    browserHistoryAnimate: motion.matches,
+  });
+  view.init();
+  if (direct) view.router.navigate(route, { animate: false });
+  motion.addEventListener('change', ({ matches }) => {
+    view.params.animate = matches;
+    view.params.browserHistoryAnimate = matches;
+  });
+}
+
+function finishStartup() {
+  if (byId('startup').hidden) return;
+  byId('startup').hidden = true;
+  byId('app').inert = false;
+}
 
 async function initialize() {
   starting = true;
@@ -412,8 +618,16 @@ async function initialize() {
   } finally {
     starting = false;
     updateAccountAction();
-    mainContent.hidden = false;
+    if (auth && saved) {
+      if ([1, 7, 30].includes(saved.days)) selectTimeframe(saved.days);
+      if (saved.filtered && sites.size) {
+        filterSites.setAttribute('aria-pressed', 'true');
+        renderSites();
+      }
+    }
+    initializeView();
     updateActivity();
+    if (!request) finishStartup();
   }
 }
 
