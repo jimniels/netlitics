@@ -137,6 +137,16 @@ try {
   await page.goto('http://localhost:4173/?demo');
   await filter.waitFor();
   assert.deepEqual(await controls(), homeControls);
+  const header = page.locator('[data-name="home"] .navbar .title');
+  const scroller = page.locator('[data-name="home"] .page-content');
+  await page.setViewportSize({ width: 390, height: 540 });
+  const top = await header.boundingBox();
+  assert.equal(await header.innerText(), 'Netlitics');
+  await scroller.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  assert.ok(await scroller.evaluate(el => el.scrollTop) > 0);
+  assert.deepEqual(await header.boundingBox(), top);
+  await scroller.evaluate(el => { el.scrollTop = 0; });
+  await page.setViewportSize({ width: 390, height: 844 });
   const preview = async name => page.locator('[data-view="' + name + '"]').click();
   await preview('empty');
   assert.equal(await count.innerText(), '0 sites');

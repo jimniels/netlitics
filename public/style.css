@@ -72,16 +72,20 @@ html, body { background-color: var(--f7-page-bg-color, light-dark(#efeff4, #000)
   height: 100%;
   cursor: pointer;
 }
-.title-large-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#status, #site-status {
+#site-count, #status, #site-status {
   margin: .75rem 2rem;
   color: var(--f7-block-footer-text-color);
   font-size: .875rem;
 }
-#site-count {
-  margin: 0 var(--f7-navbar-large-title-padding-left);
-  color: var(--f7-block-footer-text-color);
-  font-size: .9375rem;
+#sites > .block-title:first-child { margin-top: .625rem; }
+/* Announce filter results without adding a visible row above the list. */
+#site-count:has(~ #sites .list) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 #site-count:empty, #status:empty, #site-status:empty { display: none; }
 #report .item-after { font-variant-numeric: tabular-nums; }
