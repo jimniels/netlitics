@@ -32,8 +32,13 @@ const siteCacheKey = 'netlitics.sites';
 const siteCacheVersion = 2;
 const demo = new URLSearchParams(location.search).has('demo');
 const preferencesKey = demo ? 'netlitics.demoView' : 'netlitics.view';
-const reloading = performance.getEntriesByType('navigation')[0]?.type === 'reload';
-const saved = reloading && stored(sessionStorage, preferencesKey);
+const navigation = performance.getEntriesByType('navigation')[0]?.type;
+const saved = demo
+  ? navigation === 'reload' && stored(sessionStorage, preferencesKey)
+  : stored(localStorage, preferencesKey);
+const standaloneLaunch = !demo && location.href === location.origin + '/' &&
+  navigation !== 'back_forward' && !history.state?.view_main &&
+  (navigator.standalone || matchMedia('(display-mode: standalone)').matches);
 let days = 1;
 let view;
 let demoView = 'default';
@@ -148,6 +153,8 @@ function reset(message = '') {
   siteRequest?.abort();
   if (!demo) {
     localStorage.removeItem(authKey);
+    localStorage.removeItem(preferencesKey);
+    selectTimeframe(1);
     localStorage.removeItem(siteCacheKey);
     sessionStorage.removeItem(stateKey);
   }
@@ -375,6 +382,7 @@ function renderSites() {
 filterSites.addEventListener('click', () => {
   const active = filterSites.getAttribute('aria-pressed') === 'true';
   filterSites.setAttribute('aria-pressed', String(!active));
+  savePreferences();
   renderSites();
 });
 
@@ -516,6 +524,7 @@ timeframe.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button || days === Number(button.value)) return;
   selectTimeframe(Number(button.value));
+  savePreferences();
   void loadReport({ keepReport: true });
 });
 
@@ -528,7 +537,14 @@ function selectTimeframe(value) {
   }
 }
 
-window.addEventListener('pagehide', () => {
+function savePreferences(site = selectedSite) {
+  if (demo || !auth) return;
+  localStorage.setItem(preferencesKey, JSON.stringify({
+    site, days, filtered: filterSites.getAttribute('aria-pressed') === 'true',
+  }));
+}
+
+if (demo) window.addEventListener('pagehide', () => {
   sessionStorage.setItem(preferencesKey, JSON.stringify({
     demoView, days, filtered: filterSites.getAttribute('aria-pressed') === 'true',
   }));
@@ -536,6 +552,7 @@ window.addEventListener('pagehide', () => {
 
 detail.addEventListener('page:beforein', () => {
   selectedSite = view.router.currentRoute.params.id;
+  savePreferences();
   const site = sites.get(selectedSite);
   siteTitle.textContent = siteLabel(site);
   dashboard.href = demo ? 'https://app.netlify.com/'
@@ -595,7 +612,11 @@ function initializeView() {
     browserHistoryAnimate: motion.matches,
   });
   view.init();
+  list.closest('.page').addEventListener('page:beforein', () => savePreferences(''));
   if (direct) view.router.navigate(route, { animate: false });
+  else if (standaloneLaunch && auth && sites.has(saved?.site)) {
+    view.router.navigate('/sites/' + encodeURIComponent(saved.site) + '/', { animate: false });
+  }
   motion.addEventListener('change', ({ matches }) => {
     view.params.animate = matches;
     view.params.browserHistoryAnimate = matches;

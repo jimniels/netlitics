@@ -13,6 +13,7 @@ try {
     if (location.origin !== 'http://localhost:4173') return;
     localStorage.setItem('netlitics.auth', JSON.stringify({ token: 'mock', expiresAt: null, sessionId: 'test' }));
   });
+  await page.route('http://localhost:4173/config.json', route => route.fulfill({ json: { clientId: 'test' } }));
   await page.route('https://www.google.com/s2/favicons?*', route => {
     const domain = new URL(route.request().url()).searchParams.get('domain');
     return domain === 'alpha.example.com'
@@ -89,13 +90,40 @@ try {
   assert.equal(await filter.getAttribute('aria-pressed'), 'false');
   assert.deepEqual(await titles.allTextContents(), ['Alpha', 'Beta', 'Delta', 'Gamma']);
   assert.equal(await page.locator('#sites .item-after').count(), 2);
+  const preferences = () => page.evaluate(() => JSON.parse(localStorage.getItem('netlitics.view')));
   await filter.click();
+  assert.deepEqual(await preferences(), { site: '', days: 7, filtered: true });
   await page.reload();
   await filter.waitFor();
   assert.equal(await count.innerText(), '2 sites with analytics data');
   assert.equal(await filter.getAttribute('aria-pressed'), 'true');
   assert.deepEqual(await titles.allTextContents(), ['Alpha', 'Beta']);
   assert.deepEqual(await page.locator('#sites h2').allTextContents(), ['Sites']);
+  await page.getByText('Alpha', { exact: true }).click();
+  await page.locator('#analytics.page-current').waitFor();
+  await page.getByText('30 days').click();
+  assert.deepEqual(await preferences(), { site: 'a', days: 30, filtered: true });
+
+  const launch = async (hash = '') => {
+    await page.goto('about:blank');
+    await page.goto('http://localhost:4173/' + hash);
+  };
+  await launch();
+  await filter.waitFor();
+  assert.equal(await filter.getAttribute('aria-pressed'), 'true');
+  await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+  await launch();
+  await page.locator('#pages').getByText('/alpha').waitFor();
+  assert.equal(await page.locator('#timeframe .button-active').innerText(), '30 days');
+  await launch('#!/about/');
+  await page.locator('#about.page-current').waitFor();
+  await launch('#!/sites/b/');
+  await page.locator('#pages').getByText('/beta').waitFor();
+  await page.locator('.navbar .back').click();
+  await filter.waitFor();
+  assert.deepEqual(await preferences(), { site: '', days: 30, filtered: true });
+  await launch();
+  await filter.waitFor();
   await filter.click();
   await page.getByText('Gamma', { exact: true }).click();
   await page.locator('.page-current #site-status').waitFor();
@@ -134,6 +162,7 @@ try {
   await page.locator('#sign-out').click();
   await page.locator('.page-current #sign-in').waitFor();
   assert.equal(await page.locator('#sites').innerText(), '');
+  assert.equal(await preferences(), null);
   await page.goto('http://localhost:4173/?demo');
   await filter.waitFor();
   assert.deepEqual(await controls(), homeControls);
@@ -203,6 +232,7 @@ try {
   await page.goto('http://localhost:4173/?demo#!/settings/');
   await page.locator('#about.page-current').waitFor();
   assert.equal(new URL(page.url()).hash, '#!/about/');
+  assert.equal(await preferences(), null);
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
